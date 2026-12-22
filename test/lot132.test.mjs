@@ -108,7 +108,7 @@ test('Grafit : jeu « mesures » (coffre de démonstration) : au moins un débit
 });
 
 // ------------------------------------------------------------ 2. début du suivi des avances
-// Reprise fictive : avance ancienne (mai), 343 € impôts (mai), avances d'octobre, déblocage de prêt (octobre).
+// Reprise fictive : avance ancienne (mai), 412 € impôts (mai), avances d'octobre, déblocage de prêt (octobre).
 function repriseAvances() {
   const r = repriseFictive(FIN);
   r.carnet.klad.equilibre.regles.unshift(['DEBLOCAGE', 'dp', 'credit']);

@@ -1,7 +1,7 @@
 // Tests du lot 1.3.0 : compte commun remis à plat — statut de chaque mouvement (prévu, écart, imprévu), virements
 // ponctuels affectés (enveloppe Impôts, avances au commun), enveloppes et paiements reliés, décomposition du solde,
 // enveloppe qui finance autre chose, réserve fixe et renflouement partagé, fiche du mois, détail par poste (1.3.1, sous « Virements à mettre en place »),
-// équilibre avant / après les affectations, relevé de contrôle. Scénario FICTIF inspiré d'un cas réel : virement
+// équilibre avant / après les affectations, relevé de contrôle. Scénario FICTIF : virement
 // « impôts » mis de côté, deux appels de fonds payés ensemble et en retard, renflouements faits par une seule personne.
 // Aucune donnée réelle : libellés, noms et montants inventés.
 import { test } from 'node:test';
@@ -15,18 +15,18 @@ const { KladModele: M, KladClasse: K, KladBudget: KB, KladCommun: KC, KladContro
 const FIN = '2026-10-28', NOW = Date.parse(FIN + 'T10:00:00Z');
 
 // Reprise fictive : appel de fonds de juillet pas payé à l'échéance, puis payé avec celui d'octobre en une fois le 22/09 ;
-// 343 € « impôts 2025 » versés en mai ; solde d'impôt prélevé en septembre et octobre ; trois renflouements de la personne A.
+// 400 € « impôts 2025 » versés en mai ; solde d'impôt prélevé en septembre et octobre ; trois renflouements de la personne A.
 function reprise() {
   const r = repriseFictive(FIN);
   r.transactions = r.transactions.filter(t => !(t.account === 'r2' && /SYNDIC/.test(t.label) && (t.date === '2026-07-06' || t.date === '2026-10-06')));
   const add = (date, amount, label) => r.transactions.push({ account: 'r2', date, amount, label, status: 'comptabilisee' });
-  add('2026-05-11', 34300, 'VIR PERSONNE A IMPOTS 2025');
+  add('2026-05-11', 40000, 'VIR PERSONNE A IMPOTS 2025');
   add('2026-09-22', -90000, 'PRLV SYNDIC FICTIF APPELS');
-  add('2026-09-25', -8500, 'PRLV DIRECTION GENERALE DES FINANCES PUBLIQUES SOLDE IR');
-  add('2026-10-11', 8500, 'VIR PERSONNE A RATTRAPAGE');
-  add('2026-10-13', 8500, 'VIR PERSONNE A RENFLOUEMENT');
-  add('2026-10-26', -8500, 'PRLV DIRECTION GENERALE DES FINANCES PUBLIQUES SOLDE IR');
-  add('2026-10-27', 10000, 'VIR PERSONNE A RENFLOUEMENT');
+  add('2026-09-25', -9000, 'PRLV DIRECTION GENERALE DES FINANCES PUBLIQUES SOLDE IR');
+  add('2026-10-11', 9100, 'VIR PERSONNE A RATTRAPAGE');
+  add('2026-10-13', 9100, 'VIR PERSONNE A RENFLOUEMENT');
+  add('2026-10-26', -9000, 'PRLV DIRECTION GENERALE DES FINANCES PUBLIQUES SOLDE IR');
+  add('2026-10-27', 11800, 'VIR PERSONNE A RENFLOUEMENT');
   r.transactions.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
   return r;
 }
@@ -55,14 +55,14 @@ test('statuts : virements permanents et postes prévus ; deux appels payés ense
   assert.match(ap.ecart, /2 appels de fonds \(01\/07, 01\/10\) payés en une fois/);
   assert.match(ap.ecart, /appel du 01\/07 payé 83 jours après son échéance/);
   // virement ponctuel : imprévu, à affecter, proposition d'après le libellé
-  const imp = st('2026-05-11', 34300);
+  const imp = st('2026-05-11', 40000);
   assert.equal(imp.statut, 'imprevu');
   assert.equal(imp.sorte, 'ponctuel');
   const P = KC.ponctuels(B);
   assert.deepEqual(json(P.map(x => [x.r.date, x.prop.k, x.prop.an || x.prop.pour || ''])),
     [['2026-05-11', 'impots', '2025'], ['2026-10-11', 'avance', 'renflouement'], ['2026-10-13', 'avance', 'renflouement'], ['2026-10-27', 'avance', 'renflouement']]);
   // impôt prélevé sans enveloppe : imprévu
-  assert.equal(st('2026-09-25', -8500).statut, 'imprevu');
+  assert.equal(st('2026-09-25', -9000).statut, 'imprevu');
   // montant hors tolérance sur un virement permanent : écart « montant »
   const v = S.budget.virements.find(x => x.qui === 'autre');
   v.montant = 61500;
@@ -79,30 +79,30 @@ test('enveloppe Impôts 2025 : paiements d\'impôt reliés, reste ; hors équili
   const EN = KC.enveloppes(B).liste;
   assert.equal(EN.length, 1);
   assert.deepEqual(json({ nom: EN[0].nom, montant: EN[0].montant, utilise: EN[0].utilise, reste: EN[0].reste, n: EN[0].paiements.length }),
-    { nom: 'Impôts 2025', montant: 34300, utilise: 17000, reste: 17300, n: 2 });
+    { nom: 'Impôts 2025', montant: 40000, utilise: 18000, reste: 22000, n: 2 });
   const ST = KC.statuts(B);
-  assert.equal(ST.get(opCommun(S, '2026-09-25', -8500).id).statut, 'prevu');
-  assert.match(ST.get(opCommun(S, '2026-09-25', -8500).id).quoi, /enveloppe Impôts 2025/);
-  // avances : 85 + 85 + 100 = 270 €, dont 135 € comptés en faveur de la personne A (part 50 / 50)
+  assert.equal(ST.get(opCommun(S, '2026-09-25', -9000).id).statut, 'prevu');
+  assert.match(ST.get(opCommun(S, '2026-09-25', -9000).id).quoi, /enveloppe Impôts 2025/);
+  // avances : 91 + 91 + 118 = 300 €, dont 150 € comptés en faveur de la personne A (part 50 / 50)
   const A = KC.avances(B);
-  assert.deepEqual(json(A.moi), { avance: 27000, faveur: 13500 });
+  assert.deepEqual(json(A.moi), { avance: 30000, faveur: 15000 });
   assert.deepEqual(json(A.autre), { avance: 0, faveur: 0 });
-  // équilibre : 343 € et paiements de l'enveloppe hors équilibre ; avances comptées pour moitié
+  // équilibre : 400 € et paiements de l'enveloppe hors équilibre ; avances comptées pour moitié
   const E = KC.equilibre(B), Eb = KC.equilibre(B, { brut: true });
   assert.equal(Eb.invMoi, E0.invMoi, 'sans affectation : comme avant');
   assert.equal(Eb.invAutre, E0.invAutre);
   const r = E.rNE;
-  assert.ok(Math.abs((E.invMoi - Eb.invMoi) - (-34300 - 27000 + 13500 + 17000 * r)) < 1);
-  assert.ok(Math.abs((E.invAutre - Eb.invAutre) - 17000 * (1 - r)) < 1);
-  assert.equal(E.avMoi, 13500);
+  assert.ok(Math.abs((E.invMoi - Eb.invMoi) - (-40000 - 30000 + 15000 + 18000 * r)) < 1);
+  assert.ok(Math.abs((E.invAutre - Eb.invAutre) - 18000 * (1 - r)) < 1);
+  assert.equal(E.avMoi, 15000);
   assert.equal(E.hors.length, 3);
   assert.equal(E.avances.length, 3);
   assert.ok(E.avances.every(x => x.mention === 'avance au commun'));
   // écran Équilibre : ligne des avances, mention sur les mouvements, hors équilibre
   const h = texteVisible(VC.equilibre(B, {})).replace(/\s+/g, ' ');
-  assert.match(h, /\+ Avances au commun[^=]*?135\s€ 0\s€/);
+  assert.match(h, /\+ Avances au commun[^=]*?150\s€ 0\s€/);
   assert.match(h, /Hors équilibre : Impôts 2025/);
-  assert.match(h, /avance au commun · 43\s€ comptés/);
+  assert.match(h, /avance au commun · 46\s€ comptés/);
   assert.ok(!montantSigne(h));
 });
 
@@ -111,7 +111,7 @@ test('décomposition du solde ; enveloppe qui finance autre chose (observation a
   const c = S.modele.comptes.find(x => x.role === 'commun');
   let B = ctx(S), D = KC.decomposition(B);
   assert.equal(D.solde, c.solde.centimes);
-  assert.equal(D.enveloppes, 17300);
+  assert.equal(D.enveloppes, 22000);
   assert.equal(D.disponible, D.solde - D.reserve - D.provisions - D.enveloppes);
   // solde bas : l'enveloppe Impôts paie autre chose
   c.solde.centimes = 10000;
@@ -120,7 +120,7 @@ test('décomposition du solde ; enveloppe qui finance autre chose (observation a
   const dt = KC.enveloppesDetournees(B);
   assert.equal(dt.length, 1);
   assert.equal(dt[0].nom, 'Impôts 2025');
-  assert.ok(dt[0].montant > 0 && dt[0].montant <= 17300);
+  assert.ok(dt[0].montant > 0 && dt[0].montant <= 22000);
   assert.ok(dt[0].depense && dt[0].depense.date >= '2026-05-11');
   const O = KO.audit(B).find(a => /^L'enveloppe Impôts 2025 finance autre chose/.test(a.titre));
   assert.ok(O, 'observation');
@@ -141,7 +141,7 @@ test('décomposition du solde ; enveloppe qui finance autre chose (observation a
   assert.equal(Rf.moi + Rf.autre, Rf.montant);
   assert.ok(Rf.postes.length > 0);
   assert.equal(Rf.fait, null);
-  assert.deepEqual(json(Rf.avances), { moi: 27000, autre: 0 });
+  assert.deepEqual(json(Rf.avances), { moi: 30000, autre: 0 });
   const av = KC.renflouementFait(S, B.auj, Rf.montant);
   assert.equal(KC.renflouement(ctx(S)).fait, B.auj);
   KC.annulerRenflouement(S, av);
@@ -153,10 +153,10 @@ test('décomposition du solde ; enveloppe qui finance autre chose (observation a
 
 test('corrections à la main : affectation, paiement sorti de l\'enveloppe, statut forcé ; annulables', async () => {
   const S = await etatAffecte();
-  const o = opCommun(S, '2026-09-25', -8500), p = opCommun(S, '2026-05-11', 34300);
+  const o = opCommun(S, '2026-09-25', -9000), p = opCommun(S, '2026-05-11', 40000);
   const a1 = KC.corriger(o, 'lien', 'aucun');
   let B = ctx(S);
-  assert.equal(KC.enveloppes(B).liste[0].utilise, 8500);
+  assert.equal(KC.enveloppes(B).liste[0].utilise, 9000);
   assert.equal(KC.statuts(B).get(o.id).statut, 'imprevu');
   KC.restaurer(o, a1);
   assert.equal(o.commun, undefined);
@@ -165,7 +165,7 @@ test('corrections à la main : affectation, paiement sorti de l\'enveloppe, stat
   assert.equal(KC.statuts(B).get(o.id).statut, 'imprevu');
   assert.equal(KC.statuts(B).get(o.id).main, true);
   KC.restaurer(o, a2);
-  // affectation changée : « Autre » → plus d'enveloppe, le 343 € revient dans l'équilibre comme avant
+  // affectation changée : « Autre » → plus d'enveloppe, le 400 € revient dans l'équilibre comme avant
   const a3 = KC.affecter(p, { k: 'autre', txt: 'mise de côté' });
   B = ctx(S);
   assert.equal(KC.enveloppes(B).liste.length, 0);
@@ -180,12 +180,12 @@ test('corrections à la main : affectation, paiement sorti de l\'enveloppe, stat
   const pp = KC.ponctuels(ctx(S3)).find(x => x.r.id === c.id + ':t:in');
   assert.deepEqual(json([pp.prop.k, pp.prop.pour]), ['avance', 'f|Charges de copropriété']);
   // avance pour un poste : enveloppe qui paie les débits de ce poste
-  const q = opCommun(S, '2026-10-27', 10000);
+  const q = opCommun(S, '2026-10-27', 11800);
   KC.affecter(q, { k: 'avance', pour: 'f|Électricité' });
   B = ctx(S);
   const e = KC.enveloppes(B).liste.find(x => x.k === 'avance');
   assert.equal(e.nom, 'Avance pour Électricité');
-  assert.equal(KC.avances(B).moi.avance, 27000, 'reste une avance');
+  assert.equal(KC.avances(B).moi.avance, 30000, 'reste une avance');
 });
 
 test('fiche du mois, détail par poste (1.3.1, sous « Virements à mettre en place »), filtres « Imprévus » / « Écarts », détail d\'un mouvement, Ce mois', async () => {
@@ -230,19 +230,19 @@ test('fiche du mois, détail par poste (1.3.1, sous « Virements à mettre en pl
   const d = Vu.detail(S, o, cx, B);
   assert.match(d, /Prévu, écart[\s\S]*Écart : 2 appels de fonds/);
   assert.match(d, /data-a="statutcm" data-val="prevu"/);
-  const dp = Vu.detail(S, opCommun(S, '2026-10-13', 8500), cx, B);
+  const dp = Vu.detail(S, opCommun(S, '2026-10-13', 9100), cx, B);
   assert.match(dp, /Affecté : Avance au commun \(renflouement\)/);
   assert.match(dp, /data-a="affecter" data-k="impots"/);
-  const di = Vu.detail(S, opCommun(S, '2026-10-26', -8500), cx, B);
+  const di = Vu.detail(S, opCommun(S, '2026-10-26', -9000), cx, B);
   assert.match(di, /id="cmLien"/);
   // Ce mois : décomposition, fiche, enveloppes et avances
   const h = texteVisible(VC.mois(B, { ficheM: '2026-09' })).replace(/\s+/g, ' ');
   assert.match(h, /répartition du solde Disponible [\d\s ]+,\d\d €/);
-  assert.match(h, /Enveloppes 173,00 €/);
+  assert.match(h, /Enveloppes 220,00 €/);
   assert.match(h, /Fiche de septembre 2026/);
   assert.match(h, /Écarts/);
-  assert.match(h, /Impôts 2025 versé 343,00 € le 11\/05 · payé 170,00 € \(2 paiements\) reste 173,00 €/);
-  assert.match(h, /Personne A : avancé 270\s€ ?, dont 135\s€ en sa faveur/);
+  assert.match(h, /Impôts 2025 versé 400,00 € le 11\/05 · payé 180,00 € \(2 paiements\) reste 220,00 €/);
+  assert.match(h, /Personne A : avancé 300\s€ ?, dont 150\s€ en sa faveur/);
   assert.ok(!montantSigne(VC.mois(B, {})));
   // à affecter (avant confirmation)
   const S0 = await etat();
@@ -260,8 +260,8 @@ test('relevé de contrôle : bloc communPlan (statuts du mois, ponctuels, envelo
   assert.equal(P.mois.length, 7);
   assert.equal(P.mois[P.mois.length - 1].mois, '2026-10');
   assert.ok(P.mois.find(x => x.mois === '2026-09').ecarts.some(x => /payés en une fois/.test(x.texte)));
-  assert.deepEqual(P.enveloppes.map(e => [e.nom, e.verse, e.paye, e.reste]), [['Impôts 2025', 34300, 17000, 17300]]);
-  assert.deepEqual(P.avances.moi, { avance: 27000, faveur: 13500 });
+  assert.deepEqual(P.enveloppes.map(e => [e.nom, e.verse, e.paye, e.reste]), [['Impôts 2025', 40000, 18000, 22000]]);
+  assert.deepEqual(P.avances.moi, { avance: 30000, faveur: 15000 });
   assert.equal(P.ponctuels.length, 4);
   assert.ok(P.ponctuels.every(x => x.affectation));
   assert.equal(P.equilibre.horsEquilibre.length, 3);

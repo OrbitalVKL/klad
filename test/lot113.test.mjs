@@ -153,9 +153,9 @@ test('journal du budget : périmètre et variation du budget mensuel, sans nom d
   const S = await etatDepuisReprise(X, reprisePersonnelle('2026-10-28'), now('2026-10-28'));
   const D = S.budget;
   D.plan.commun['f|Assurance habitation'] = { on: true, amt: 4200 };
-  D.contrats.push({ id: 'cx', sc: 'commun', label: 'Assurance fictive', montant: 4134, per: 1, poste: 'f|Assurance habitation' });
+  D.contrats.push({ id: 'cx', sc: 'commun', label: 'Assurance fictive', montant: 4125, per: 1, poste: 'f|Assurance habitation' });
   const r = KB.versPrevu(S, 'commun', 'f|Assurance habitation');
-  assert.equal(KB.journalPoste(S, r.snap, 'un poste aligné sur ses contrats'), 'Budget du commun : un poste aligné sur ses contrats (budget baissé de 0,66 € par mois).');
+  assert.equal(KB.journalPoste(S, r.snap, 'un poste aligné sur ses contrats'), 'Budget du commun : un poste aligné sur ses contrats (budget baissé de 0,75 € par mois).');
   const s2 = KB.modifier(S, 'perso', 'f|Assurance auto', { amt: 5000 });
   assert.match(KB.journalPoste(S, s2, 'un poste modifié'), /^Budget perso : un poste modifié \(budget monté de 5,00 € par mois\)\.$/);
   const s3 = KB.modifier(S, 'perso', 'f|Assurance auto', { amt: 5000 });

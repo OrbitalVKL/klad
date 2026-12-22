@@ -2,6 +2,12 @@
 
 Ouvertes depuis l'appli : Plus › Aide et à propos › À propos › « Notes de version ». Aucune donnée personnelle.
 
+## 2.5.1
+
+- **Journal** (Plus › Journal) : « Copier le journal » ne copie plus que les 60 dernières lignes, plus faciles à coller
+  dans un message ; la copie indique combien de lignes il y avait en tout. Le nouveau bouton « Tout copier » copie le
+  journal entier.
+
 ## 2.5.0
 
 - **Reste à vivre, nouvelle base « Argent de poche »** : le salaire moins toutes les charges fixes prévues du cycle

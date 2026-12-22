@@ -17,8 +17,8 @@ const eb = (date, montant, label, id) => ({ booking_date: date, value_date: date
 const ARRIVEES = [['CREDIT', 50000], ['COPRO', 20000], ['CHARGES', 10000]].map(([k, v], i) =>
   eb('2026-11-02', v, 'VIR PERMANENT AURORE OMBELIN ' + k + ' 730010000000000' + (i + 1), 'C-' + (i + 1)));
 // Octobre : deux virements ponctuels (rattrapage) après le prêt du 05/10 ; un second prêt le 06/10.
-const OCTOBRE = [eb('2026-10-06', -15000, 'ECH PRET IMMO FICTIF BIS', 'O-1'), eb('2026-10-11', 8500, 'VIR INST AURORE OMBELIN RATTRAPAGE', 'O-2'),
-  eb('2026-10-13', 8500, 'VIR AURORE OMBELIN', 'O-3')];
+const OCTOBRE = [eb('2026-10-06', -15000, 'ECH PRET IMMO FICTIF BIS', 'O-1'), eb('2026-10-11', 9000, 'VIR INST AURORE OMBELIN RATTRAPAGE', 'O-2'),
+  eb('2026-10-13', 9000, 'VIR AURORE OMBELIN', 'O-3')];
 const NOVEMBRE = [eb('2026-11-05', -95000, 'ECH PRET IMMO FICTIF', 'N-1'), eb('2026-11-06', -15000, 'ECH PRET IMMO FICTIF BIS', 'N-2')];
 
 // Scénario constaté : mes virements partis le samedi 31/10 (relus après fusion), arrivés le lundi 02/11 ; prêts les 05

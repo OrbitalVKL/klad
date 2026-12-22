@@ -2,7 +2,7 @@
 
 Carnet de comptes personnel pour Android. *Klad*, prononcé « KLAT », veut dire « trésor enfoui ».
 
-**État : version 1.0.0 (maintenance) — version complète : tous les réglages du complément se font dans Klad, sauvegarde vérifiée, organisation de l'interface (2.2 : Aperçu Moi / Nous avec le budget perso et le budget du commun en entier, Opérations, Trier, Patrimoine, Plus ; infos derrière un ⓘ pour une lecture rapide ; palettes Klad et Grafit), parité des fonctions avec l'ancienne version (`docs/parite-fonctions.md`), mode démo. Notes de version : `docs/NOTES.md`.** L'appli lit les comptes, soldes et opérations par Enable Banking
+**État : en maintenance (version en cours : voir `docs/NOTES.md` et les publications du dépôt) — version complète : tous les réglages du complément se font dans Klad, sauvegarde vérifiée, organisation de l'interface (2.2 : Aperçu Moi / Nous avec le budget perso et le budget du commun en entier, Opérations, Trier, Patrimoine, Plus ; infos derrière un ⓘ pour une lecture rapide ; palettes Klad et Grafit), parité des fonctions avec l'ancienne version (`docs/parite-fonctions.md`), mode démo. Notes de version : `docs/NOTES.md`.** L'appli lit les comptes, soldes et opérations par Enable Banking
 (clé .pem, signature JWT RS256, autorisation bancaire, retour par `klad://eb`). Toutes les données sont chiffrées sur le téléphone
 (code à 6 chiffres ou empreinte, depuis la 0.2). Depuis la 0.3 : historique des opérations conservé et dédoublonné, récupération
 automatique au déverrouillage, comptes nommés et typés, import de la reprise de l'ancienne version, interface en onglets.

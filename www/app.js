@@ -1662,7 +1662,18 @@
   preparer.secBanques = o => { renderConnexions(); if (!o.rendu) { renderKey(); renderBanks(); } };
 
   // ------------------------------------------------------------ journal
-  $('btnCopyLog').addEventListener('click', () => copy('Klad ' + (CFG.version || '') + ' (' + (CFG.build || 'dev') + ')\n' + S.journal.log.join('\n'), 'Journal copié.'));
+  // 2.5.1 : « Copier le journal » ne prend que les dernières lignes de texte (un message peut en compter plusieurs) ;
+  // « Tout copier » prend tout. La version reste en tête ; un journal tronqué le dit en deuxième ligne.
+  const LIGNES_COPIEES = 60;
+  function copierJournal(tout) {
+    const L = S.journal.log.join('\n').split('\n'), tronque = !tout && L.length > LIGNES_COPIEES;
+    const tete = ['Klad ' + (CFG.version || '') + ' (' + (CFG.build || 'dev') + ')'];
+    if (tronque) tete.push(LIGNES_COPIEES + ' dernières lignes sur ' + L.length);
+    return copy(tete.concat(tronque ? L.slice(-LIGNES_COPIEES) : L).join('\n'),
+      tronque ? LIGNES_COPIEES + ' dernières lignes copiées.' : 'Journal copié en entier.');
+  }
+  $('btnCopyLog').addEventListener('click', () => copierJournal(false));
+  $('btnCopyLogTout').addEventListener('click', () => copierJournal(true));
   // 1.3.2 : vider le journal demande un second appui (« Confirmer ? ») et reste annulable
   $('btnClearLog').addEventListener('click', ev => {
     const b = ev.currentTarget;
