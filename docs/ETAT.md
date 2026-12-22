@@ -6,6 +6,9 @@ demandes, une version publiée par lot. Notes de version publiques : `docs/NOTES
 
 ## Statut
 
+**2.5.1** — lot « entretien » : « Copier le journal » limité aux 60 dernières lignes et bouton « Tout copier » ; README
+sans numéro de version figé ; exemples de tests simplifiés. Lots suivants : « Feuille de route ».
+
 **2.5.0** — base « Argent de poche » du reste à vivre (demande du propriétaire, 18/11 : « ajoute un mode en plus pour le
 reste à vivre Argent de poche qui déduit les charges fixes à venir en prévision puisqu'elles partent de toute
 manière » ; calcul validé le 19/11 : « Go »). « Dernier salaire » garde le calcul du Carnet (charges fixes prélevées
@@ -17,7 +20,7 @@ JobScheduler depuis la 2.3.0 (« RuntimeException ← RemoteException ») ; et �
 (Klad n'a pas pu être verrouillé) » : la page restée en mémoire ne répond pas toujours (minuteries d'une page cachée,
 verrouillage automatique de 5 min jamais déclenché). Correctifs : permission déclarée ; session fermée côté natif quand
 Klad est quitté depuis plus de 5 min. En attente (décisions du propriétaire, 18/11) : reste à vivre « sur salaire » et
-charges fixes prévues, nouveau mode « Argent de poche », copie du journal limitée aux dernières lignes.
+charges fixes prévues, nouveau mode « Argent de poche » (livrés en 2.5.0).
 
 **2.4.4** — synchro planifiée sans réseau : nouvel essai 30 min plus tard, jusqu'au créneau suivant (retour du
 propriétaire, 17/11 : passage de 12 h 35 sans réseau à l'intérieur d'un bâtiment, passage de 13 h 31 réussi ; « Go A »).
@@ -190,6 +193,12 @@ réelles (contrôle de l'architecte) ; 1.0.0 identique à la 0.10.11 sur les jeu
 - Lien Grafit (résumé lu par Grafit, sans donnée identifiante) ; relevé de contrôle ; extras (mail, Claude), désactivés
   par défaut ; mode démo ; palettes Klad et Grafit ; thème clair / sombre.
 - **Tous les réglages se font dans Klad** (1.0.0) ; le complément importé n'est plus qu'une source de valeurs de départ.
+
+### 2.5.1 — détails techniques
+- Journal (`app.js:copierJournal`, `#btnCopyLog` / `#btnCopyLogTout`) : lignes comptées sur le texte (`split('\n')`),
+  pas sur les entrées (300 au plus) : un message de plusieurs lignes compte pour autant, et la copie courte peut
+  commencer au milieu de l'un d'eux (sans heure). Deuxième ligne « 60 dernières lignes sur N » si tronqué.
+- Test : `test/lot251.test.mjs`.
 
 ### 2.4.1 — détails techniques
 - `KC.operationLiee(ctx, o)` → `{ op, sorte: 'achat' | 'prelevement' }` : achat d'un portefeuille → prélèvement
@@ -758,7 +767,7 @@ Tout est dans `commun.js` (section « 1.3.0 ») pour rester chargé par les test
   et un prélèvement réglé d'avance (`echeance` au 1er du mois suivant) ; `test/demo.test.mjs` parcourt Commun, le
   détail des deux opérations. Rien de nouveau à masquer : dates, montants (multipliés) et libellés passent déjà par le
   dictionnaire.
-- **Écart de 0,66 € du budget commun (0.10.10 → 1.1.0)** : aucun calcul du budget commun modifié entre ces versions
+- **Écart du budget commun (0.10.10 → 1.1.0)** : aucun calcul du budget commun modifié entre ces versions
   (diff du code). Dans les données de référence, un seul poste du commun a un budget qui diffère de son contrat de
   exactement cet écart : geste du propriétaire probable (« aligner sur ses contrats » ou saisie). Journal d'alors : « Budget d'un poste aligné sur ses
   contrats. » ou « Budget d'un poste modifié. », sans périmètre (corrigé en 1.1.3).
@@ -1092,7 +1101,8 @@ Opérations, Plus en page, Budget et Commun en sous-vues, Impôts et Épargne ; 
 | — | Correctif : doublons de la banque, échéances réglées d'avance, virements en route et marge prévue du commun, découvert | 1.1.2 | fait |
 | — | Retours du relevé 1.1.2 : en route en jours ouvrés, retards du commun, période du dépassement, journal, mode démo | 1.1.3 | fait |
 | — | Nouvelle interface : Aperçu Moi / Nous, barre à 5 entrées avec Trier (inclut 1.3.5 et 1.3.6) | 2.0.0 | fait |
-| — | Échéances ponctuelles (impôt estimé, taxe foncière, provisions) | 1.4.0 → 2.1 | à faire |
+| — | Trier en cartes (validé le 22/12 ; images à valider avant le code) | 2.6.0 | à faire |
+| — | Échéances ponctuelles (impôt estimé, taxe foncière, provisions ; validé le 22/12) | 2.7.0 | à faire |
 
 ## Série UX (0.10.0 → 0.10.6, faite)
 
@@ -1201,7 +1211,7 @@ en test ; choix gardé et appliqué dès le démarrage, sans flash ; le résumé
 - Lot 9a (0.9.0) : interface copiée de l'ancienne version (feuille de style d'origine, reprise telle quelle, plus une
   section Klad pour le verrou, les volets et les réglages). Écrans comparés un à un avec captures (hors dépôt) sur les
   données réelles : Budget, Opérations, Commun, Équilibre, Impôts, Épargne, Relevés, volet Plus, thème sombre.
-  Écarts volontaires : aucun montant négatif affiché (l'ancienne version écrivait « -438 € » et « -2 k€ » sur les axes :
+  Écarts volontaires : aucun montant négatif affiché (l'ancienne version écrivait des montants négatifs sur les axes :
   Klad écrit le montant sans signe, en rouge, ou « débiteur », « déficit ») ; pas de bascule « Depuis le salaire /
   Depuis le 1er » (choix du propriétaire) ; synchronisation directe Enable Banking (pas de script ni de Drive) ;
   sauvegarde par export chiffré (pas de fichier lié). Pastilles de banques et couleurs de catégories : génériques dans
@@ -1368,12 +1378,12 @@ Restent :
 - Pistes déjà montrées dans le prototype et non livrées : **Trier en cartes** (glisser à droite = c'est bon, à gauche =
   changer de catégorie, vers le haut = plus tard) et filtres Moi / Nous des Opérations. Dans la 2.0.0, Trier ouvre la
   file « à vérifier » existante.
-- Lot suivant prévu : échéances ponctuelles (ancien 1.4.0). Toute nouvelle donnée de l'Accueil va dans `vapercu.js`
+- Lots suivants : voir « Feuille de route » (2.6.0 puis 2.7.0). Toute nouvelle donnée de l'Accueil va dans `vapercu.js`
   (page Moi ou Nous), avec un accès à l'écran détaillé.
 
 ## Points d'appui laissés par la 1.3.0
 
-- Lot 1.4.0 (point 8 du propriétaire) : « échéances ponctuelles » (impôt sur le revenu, taxe foncière, régularisation,
+- Lot 2.7.0 (ancien 1.4.0, point 8 du propriétaire) : « échéances ponctuelles » (impôt sur le revenu, taxe foncière, régularisation,
   appel exceptionnel) avec estimation → avis → constaté, échéancier (solde ≤ 300 € fin septembre, sinon 4 fois de
   septembre à décembre ; taxe foncière mi-octobre), compte payeur, partage, provision mensuelle dans une enveloppe
   dédiée, trésorerie / Grafit / reste à vivre sur leurs seules dates (aujourd'hui `impots()` répète le dernier prélèvement
@@ -1382,7 +1392,7 @@ Restent :
   et « Autre » ne changent pas l'équilibre ; part d'une avance de renflouement = part par défaut du commun ; renflouement
   arrondi à 10 € ; « Fait » gardé 7 jours.
 - Relevé réel attendu : `communPlan.equilibre.ecartAvant` / `ecartApres` une fois les virements ponctuels affectés ;
-  avances 270 € dont 135 € en faveur du propriétaire ; enveloppe Impôts 2025 : versé 343 €, payé 170 €, reste 173 €.
+  contrôler aussi les avances (part en faveur du propriétaire) et l'enveloppe Impôts (versé, payé, reste).
 
 ## Points d'appui laissés par la 1.2.0
 
@@ -1405,7 +1415,7 @@ Restent :
 ## Points d'appui laissés par la 1.1.3
 
 - Reste de la 1.1.1 : tolérance (a) et écart de rapprochement (b) livrés en 1.1.1, vérifiés ; mode démo (c) complété ;
-  « Budget du mois dépassé » (d) corrigé (il suivait encore le mois civil) ; écart de 0,66 € (e) : cause probable donnée,
+  « Budget du mois dépassé » (d) corrigé (il suivait encore le mois civil) ; écart du budget commun (e) : cause probable donnée,
   à confirmer par le journal du propriétaire.
 - Références des relevés : `test/references/releve-*-1.1.3.json` (jeux à date du 28/10/2026) ; un lot qui change
   volontairement un chiffre de ces jeux régénère la référence et l'explique dans le rapport.
