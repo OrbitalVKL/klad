@@ -1817,9 +1817,6 @@ html:not(.ops-mode) #ops-scope{display:none}
 .ah-back{font-size:28px;line-height:1;margin-left:-8px;flex:none;align-self:center;background:none!important}
 .op-page .sh-head{margin-bottom:6px}
 .op-page .row{margin-top:12px}
-.ops-un{border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.ops-un table{width:100%}
-.sh-passer{width:100%;min-height:48px;margin-top:6px}
 
 /* ============================================================ 0.10.3 : Plus en page (UX-4) */
 #plusCorps{display:grid;gap:14px}
@@ -2393,3 +2390,65 @@ button.bg-h{all:unset;box-sizing:border-box;cursor:pointer;min-height:44px;displ
 details > summary > .inf-b{margin-left:auto}
 .panel-h > h2.fold + .inf-b{margin:0 auto 0 2px}
 .ap-enc .ap-calc{text-align:left;max-width:none}
+
+/* ---- écran « Trier » en cartes (2.6.0) ---- */
+.sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#view-trier{display:flex;flex-direction:column}
+.tri-h{display:flex;align-items:center;gap:12px;padding:16px 2px 0;font-size:14px;font-weight:700}
+.tri-bar{flex:1;height:8px;border-radius:4px;background:var(--surface-2);overflow:hidden}
+.tri-bar b{display:block;height:100%;background:var(--ink)}
+.tri-n{white-space:nowrap}
+.tri-note{margin:8px 2px 0;font-size:13px;color:var(--muted);text-align:center}
+.tri-p{position:relative;display:grid;margin:14px 0 26px}
+.tri-k{box-sizing:border-box;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:26px;box-shadow:var(--shadow)}
+.tri-k.b1,.tri-k.b2{position:absolute;inset:0}
+.tri-k.b1{transform:translateY(12px) scale(.96);z-index:1}
+.tri-k.b2{transform:translateY(24px) scale(.92)}
+.tri-k.top{position:relative;z-index:2;min-height:clamp(220px,calc(100vh - 500px),372px);padding:24px 16px;display:flex;flex-direction:column;align-items:center;text-align:center;cursor:pointer;
+  touch-action:pan-up;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;transition:transform .2s,opacity .2s}
+.tri-k.top.glisse{transition:none}
+.tri-k.top:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tri-k .cico{width:76px;height:76px;font-size:34px}
+.tri-k .cico svg,.tri-k .cico svg.lu{width:36px;height:36px}
+.tri-mt{margin-top:14px;font-size:38px;font-weight:700;letter-spacing:-.04em;line-height:1.2;max-width:100%;overflow-wrap:anywhere}
+.tri-mt.cr{color:var(--good)}
+.tri-lb{margin-top:6px;font-size:19px;font-weight:750;line-height:1.3;max-width:100%;overflow-wrap:anywhere}
+.tri-sb{margin-top:6px;font-size:14px;color:var(--muted);max-width:100%;overflow-wrap:anywhere}
+.tri-pr{margin-top:auto;max-width:100%;padding:10px 16px;border-radius:999px;background:var(--good-soft);color:var(--good);font-weight:750;font-size:15px;overflow-wrap:anywhere}
+.tri-pr.att{background:var(--warn-soft);color:var(--warn)}
+.tri-st{position:absolute;top:18px;font-weight:900;font-size:15px;padding:5px 12px;border-radius:10px;color:var(--surface);opacity:0;pointer-events:none;white-space:nowrap}
+.tri-st.ok{left:16px;background:var(--good);transform:rotate(-8deg)}
+.tri-st.ch{right:16px;background:var(--warn);transform:rotate(8deg)}
+.tri-st.pl{left:50%;background:var(--ink-2);transform:translateX(-50%)}
+/* boutons toujours visibles, au-dessus de la barre du bas (et de son bouton central) même quand la page défile */
+.tri-b{position:sticky;bottom:calc(var(--tbh,76px) + 14px);z-index:5;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px 0;background:var(--bg)}
+.tri-b button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;min-height:48px;font-size:13px;font-weight:700;line-height:1.25;color:var(--ink-2);text-align:center;border-radius:14px;-webkit-tap-highlight-color:transparent}
+.tri-b button:focus-visible{outline:2px solid var(--accent)}
+.tri-r{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:var(--surface-2)}
+.tri-r.ch{background:var(--warn-soft);color:var(--warn)}
+.tri-r.ok{background:var(--good-soft);color:var(--good)}
+.tri-fin{display:grid;justify-items:center;gap:14px;padding:48px 0 24px;text-align:center}
+.tri-ok{margin:0;font-size:22px;font-weight:800}
+.tri-fin .btn{min-height:48px}
+/* messages en haut : ceux du bas couvriraient les boutons */
+html.tri-mode #toast{width:max-content;top:calc(10px + env(safe-area-inset-top,0px));bottom:auto;transform:translateX(-50%) translateY(-20px)}
+html.tri-mode #toast.show{transform:translateX(-50%) translateY(0)}
+/* petits écrans et texte très agrandi : carte et boutons resserrés, pour que la carte reste lisible au-dessus des boutons */
+@media (max-height:700px){
+  .tri-h{padding-top:8px}
+  .tri-p{margin:8px 0 24px}
+  .tri-k.top{min-height:0;padding:12px}
+  .tri-k .cico{width:48px;height:48px}
+  .tri-k .cico svg,.tri-k .cico svg.lu{width:24px;height:24px}
+  .tri-mt{margin-top:6px;font-size:30px}
+  .tri-lb{margin-top:2px;font-size:17px}
+  .tri-sb{margin-top:2px}
+  .tri-pr{margin-top:10px;padding:6px 14px}
+  .tri-b{padding:4px 0;gap:4px}
+  .tri-b button{gap:3px}
+  .tri-r{width:48px;height:48px}
+}
+html.etroit .tri-r{width:48px;height:48px}
+html.etroit .tri-b button{gap:2px}
+html.etroit .tri-b button [aria-hidden="true"]:not(svg){display:none}
+@media (max-height:700px){ html.etroit .tri-k .cico{display:none} html.etroit .tri-mt{margin-top:0} }

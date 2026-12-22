@@ -676,16 +676,25 @@
         '<select id="clsSens" aria-label="Sens"><option value="">débits et crédits</option><option value="debit"' + (st.sens === 'debit' ? ' selected' : '') + '>débits seulement</option>' +
         '<option value="credit"' + (st.sens === 'credit' ? ' selected' : '') + '>crédits seulement</option></select></div>' : '') + '</div>' +
       '<button type="button" class="sh-go" data-a="go">Classer en ' + esc(st.cat) + (st.autres && n > 1 ? ' (' + n + ')' : '') + '</button>' +
-      (opt && opt.tri ? '<button type="button" class="btn sh-passer" data-a="passer">Passer</button>' : '') +
       (opt && opt.equilibre ? '<button type="button" class="sh-alt" data-a="equilibre">🏠 ' + (g.KladCommun && g.KladCommun.equipementDeOp(S, o.id) ? 'Déjà dans l\'équilibre…' : 'Ajouter à l\'équilibre') + '</button>' : '');
   }
 
 
-  // Mode « Trier une à une » : opération à voir, déjà classée (« C'est bon, vue », changer la catégorie, passer).
-  function triVue(S, o, ctx) {
-    return '<div class="ops-un"><div class="tx txv2">' + ligne(S, o, { ctx }) + '</div></div>' +
-      '<button type="button" class="sh-go" data-a="trivue">C\'est bon, vue</button>' +
-      '<div class="row"><button type="button" class="btn" data-a="triclasser">Changer la catégorie</button><button type="button" class="btn" data-a="passer">Passer</button></div>';
+  // Écran « Trier » (2.6.0) : contenu de la carte du dessus (montant sans signe moins ; crédit : « + ») et phrase lue
+  // quand elle apparaît. → { html, annonce }.
+  function carteTri(S, o, ctx) {
+    const c = M().compte(S, o.compte);
+    const r = K().classer(ctx, o), rap = !!K().aRapprocher(ctx, o);
+    const etat = rap ? 'À rapprocher' : r.nc ? 'Non classée' : r.cat + (r.sub && r.sub !== r.cat ? ' › ' + r.sub : '');
+    const mt = F().montant(Math.abs(o.montant), (c && c.devise) || 'EUR'), lib = libelleCourt(o.libelle), cr = o.montant > 0;
+    return {
+      annonce: lib + ', ' + (cr ? 'crédit ' : 'débit ') + mt + ', ' + etat,
+      html: U().icoOp(ctx.C, { cat: r.cat, sub: r.sub, label: o.libelle }) +
+        '<span class="tri-mt num' + (cr ? ' cr' : '') + '">' + esc((cr ? '+' : '') + mt) + '</span>' +
+        '<span class="tri-lb">' + esc(lib) + '</span>' +
+        '<span class="tri-sb">' + esc(jjmm(o.date) + (c ? ' · ' + c.libelle : '')) + '</span>' +
+        '<span class="tri-pr' + (rap || r.nc ? ' att' : '') + '">' + esc(etat) + '</span>'
+    };
   }
 
   // ------------------------------------------------------------ écran « Relevés » : état de chaque compte (comme l'ancienne version)
@@ -745,5 +754,5 @@
     for (const o of U2) { const l = libelleCourt(o.libelle); if (nm.indexOf(l) < 0) nm.push(l); if (nm.length >= 4) break; }
     return { n: U2.length, noms: nm };
   }
-  g.KladVues = { montantCherche, releves, ROLES, esc, solde, libelleCourt, lignesAVerifier, comptesDe, hero, tuile, rangee, aVoir, nomsAVoir, provisionsTexte, aVerifier, filtrer, ligne, tranche, trancheSansJours, ordonner, ordreParJour, ORDRES, filtres, detail, choixRapprochement, confirmationEcart, classer, texteSemblables, blocLie, apercuRegle, triVue, perimetre, pastilleStatut, nAVerifier, compteursAVerifier, COMPTEE, PERIODES, bornesPeriode, totaux };
+  g.KladVues = { montantCherche, releves, ROLES, esc, solde, libelleCourt, lignesAVerifier, comptesDe, hero, tuile, rangee, aVoir, nomsAVoir, provisionsTexte, aVerifier, filtrer, ligne, tranche, trancheSansJours, ordonner, ordreParJour, ORDRES, filtres, detail, choixRapprochement, confirmationEcart, classer, texteSemblables, blocLie, apercuRegle, carteTri, perimetre, pastilleStatut, nAVerifier, compteursAVerifier, COMPTEE, PERIODES, bornesPeriode, totaux };
 })(typeof window !== 'undefined' ? window : globalThis);

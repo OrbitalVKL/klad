@@ -2,6 +2,17 @@
 
 Ouvertes depuis l'appli : Plus › Aide et à propos › À propos › « Notes de version ». Aucune donnée personnelle.
 
+## 2.6.0
+
+- **Trier en cartes** : le bouton du milieu ouvre un écran « Trier » où les opérations à vérifier passent une par une,
+  les plus récentes d'abord. Glisser la carte **à droite** : c'est bon (vue). **À gauche** : changer de catégorie.
+  **Vers le haut** : plus tard (rien n'est modifié, la carte revient à la fin). Trois boutons font la même chose.
+- Une opération non classée : « C'est bon » ouvre tout de suite « Classer » ; une opération à rapprocher : son détail.
+- En haut : Perso, Commun ou Tout avec leurs nombres, et l'avancement. Un appui sur la carte ouvre le détail ;
+  « Retour » revient à la même carte.
+- **Annuler** après chaque action remet l'opération et sa carte.
+- Depuis la liste, « Classer une à une » ne présente que les opérations non classées.
+
 ## 2.5.1
 
 - **Journal** (Plus › Journal) : « Copier le journal » ne copie plus que les 60 dernières lignes, plus faciles à coller

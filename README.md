@@ -499,7 +499,9 @@ Ne pas créer de publication à la main dans *Releases*. Le site renvoie vers la
    Dernier bilan ; enfin à faire, prochains jours, Verrouiller. *Nous* : fin de mois estimée et son calcul, opérations du
    commun à vérifier, équilibre, 12 prochains mois, où va l'argent du commun (marge réelle), virements à mettre en place
    (ordres permanents modifiables), le compte commun ce mois-ci, budget du commun (accès à Trésorerie, Équilibre,
-   Contrats), à faire, prochains jours. *Trier* (bouton central) : les opérations à vérifier une à une.
+   Contrats), à faire, prochains jours. *Trier* (bouton central) : les opérations à vérifier une à une, en
+   cartes (glisser à droite = c'est bon, à gauche = changer de catégorie, vers le haut = plus tard ; trois boutons font
+   de même ; « Annuler » après chaque action).
    Lecture rapide (2.2) : partout, les dates, formules et explications sont derrière un ⓘ (un toucher l'ouvre, un
    second la referme) ; un ⓘ de titre montre toutes celles de la carte.
 12. *Plus › Observations, Impôts, Épargne* : points à faire, impôt du foyer et taxe foncière, livret et plan d'épargne.

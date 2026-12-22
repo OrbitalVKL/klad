@@ -6,6 +6,10 @@ demandes, une version publiée par lot. Notes de version publiques : `docs/NOTES
 
 ## Statut
 
+**2.6.0** — « Trier en cartes » (demande du propriétaire du 22/12, maquette « variante A » validée le 22/12) : le bouton
+central et « Trier / Classer une à une » ouvrent une page Trier (cartes, gestes, trois boutons, « Annuler ») à la place
+du volet « À voir ». Aucun calcul modifié. Détails : « 2.6.0 — détails techniques ».
+
 **2.5.1** — lot « entretien » : « Copier le journal » limité aux 60 dernières lignes et bouton « Tout copier » ; README
 sans numéro de version figé ; exemples de tests simplifiés. Lots suivants : « Feuille de route ».
 
@@ -193,6 +197,26 @@ réelles (contrôle de l'architecte) ; 1.0.0 identique à la 0.10.11 sur les jeu
 - Lien Grafit (résumé lu par Grafit, sans donnée identifiante) ; relevé de contrôle ; extras (mail, Claude), désactivés
   par défaut ; mode démo ; palettes Klad et Grafit ; thème clair / sombre.
 - **Tous les réglages se font dans Klad** (1.0.0) ; le complément importé n'est plus qu'une source de valeurs de départ.
+
+### 2.6.0 — détails techniques
+- Page `#view-trier` (`VUES.trier`, `RETOUR.trier`) ; `app.js` : `trier(mode, perim)` (`'nc'` : non classées, sinon
+  tout ; périmètre « tout » par défaut, celui de la liste depuis ses boutons), `renderTri`, `agirTri`, gestes ;
+  contenu de la carte : `vues.js:carteTri`. Supprimés : volet `secTri`, `Vu.triVue`, « Passer » du volet « Classer ».
+- La file n'est pas figée : `fileTri` = `Vu.filtrer` avec `__av` (mêmes opérations que `compteursAVerifier`) ou `__nc`,
+  relue à chaque affichage ; gardés : `tete` (carte du dessus), `passees` (« Plus tard », en fin de pile), `faites`
+  (avancement). `retenue` : carte non classée marquée vue, gardée à l'écran tant que « Classer » est ouvert.
+- Classer depuis une carte (`cls.tri`) : réussi → carte suivante ; sans effet (règlement détaillé) → carte gardée,
+  « vue » non posée. « Annuler » du classement retire aussi la « vue » posée par le « C'est bon » qui l'a ouvert.
+- Bouton central, page déjà ouverte : haut de page s'il reste une carte à vérifier ; file finie ou « non classées »
+  seulement : toute la file (`trier('av','tout')`). « Trier une à une » est masqué avec un filtre de compte ou une
+  recherche, que la page ne suit pas. L'opération est relue après la sortie de la carte (synchro entre-temps).
+- Gestes : événements de pointeur ; `touch-action:pan-up` sur la carte (le doigt qui descend fait défiler, celui qui
+  monte est « Plus tard ») ; seuil 90 px ; départ à moins de 24 px d'un bord ignoré ; second doigt et `pointercancel` :
+  la carte revient ; rien n'est pris pendant la sortie de la carte (220 ms ; 250 ms avec « réduire les animations »).
+- Choix : messages en haut de l'écran sur cette page (en bas, ils couvriraient les boutons) ; fin de file : « Tout est
+  trié » et bouton « Retour à l'Aperçu » (« Annuler » reste possible) ; un appui sur une pastille redonne toute la file
+  du périmètre ; « Trier une à une (N) » de la liste compte les cartes de la page (avant : les lignes non vues).
+- Tests : `test/lot260.test.mjs` (contacts réels envoyés par CDP).
 
 ### 2.5.1 — détails techniques
 - Journal (`app.js:copierJournal`, `#btnCopyLog` / `#btnCopyLogTout`) : lignes comptées sur le texte (`split('\n')`),
@@ -1101,7 +1125,7 @@ Opérations, Plus en page, Budget et Commun en sous-vues, Impôts et Épargne ; 
 | — | Correctif : doublons de la banque, échéances réglées d'avance, virements en route et marge prévue du commun, découvert | 1.1.2 | fait |
 | — | Retours du relevé 1.1.2 : en route en jours ouvrés, retards du commun, période du dépassement, journal, mode démo | 1.1.3 | fait |
 | — | Nouvelle interface : Aperçu Moi / Nous, barre à 5 entrées avec Trier (inclut 1.3.5 et 1.3.6) | 2.0.0 | fait |
-| — | Trier en cartes (validé le 22/12 ; images à valider avant le code) | 2.6.0 | à faire |
+| — | Trier en cartes (validé le 22/12, variante A) | 2.6.0 | fait |
 | — | Échéances ponctuelles (impôt estimé, taxe foncière, provisions ; validé le 22/12) | 2.7.0 | à faire |
 
 ## Série UX (0.10.0 → 0.10.6, faite)
@@ -1369,16 +1393,15 @@ Restent :
 ## Points d'appui laissés par la 2.1.0
 - Toute nouvelle donnée du budget va dans la carte du budget (`vbudget.js`, `suivi` / `plan` / `bilan`) ; du haut de
   l'Aperçu dans `vapercu.js` (`haut`). L'écran Accueil (`#view-accueil`) ne sert plus qu'avant le premier compte.
-- Pistes non livrées : Trier en cartes ; « Virements à mettre en place » et « Le compte commun ce mois-ci » gardent leur
+- Pistes non livrées : « Virements à mettre en place » et « Le compte commun ce mois-ci » gardent leur
   présentation (même contenu, cartes de l'Aperçu autour).
 
 ## Points d'appui laissés par la 2.0.0
 - Prototype : `node tools/artefact/prototype.mjs sortie.html` (Aperçu produit par le vrai code sur le jeu fictif au
   28/10/2026, Opérations et Trier simulés) ; à republier dans l'artefact du propriétaire pour chaque itération d'interface.
-- Pistes déjà montrées dans le prototype et non livrées : **Trier en cartes** (glisser à droite = c'est bon, à gauche =
-  changer de catégorie, vers le haut = plus tard) et filtres Moi / Nous des Opérations. Dans la 2.0.0, Trier ouvre la
-  file « à vérifier » existante.
-- Lots suivants : voir « Feuille de route » (2.6.0 puis 2.7.0). Toute nouvelle donnée de l'Accueil va dans `vapercu.js`
+- Pistes déjà montrées dans le prototype et non livrées : filtres Moi / Nous des Opérations (« Trier en cartes » est
+  livré en 2.6.0).
+- Lots suivants : voir « Feuille de route » (2.7.0). Toute nouvelle donnée de l'Accueil va dans `vapercu.js`
   (page Moi ou Nous), avec un accès à l'écran détaillé.
 
 ## Points d'appui laissés par la 1.3.0
