@@ -535,6 +535,54 @@ test('détacher un paiement figé rend les montants prévus', async () => {
   assert.deepEqual([lire(T, f).montant, lire(T, f).dates[0].montant], [76300, 76300]);
 });
 
+test('rattachement partiel : le reste demeure à payer ; détacher rend le montant prévu', async () => {
+  const S = await etatFictif(), c = commun(S);
+  const creux = () => KC.tresorerie(ctx(S)).ev.filter(x => x.ponct).reduce((t, x) => t - x.v, 0);
+  const id = enr(S, { type: 'appel', etat: 'avis', montant: 50000, dates: [{ date: '2026-10-20', montant: 50000 }] });
+  const o = op(S, c, '2026-10-21', -20000, 'VIR SYNDIC FICTIF'), k = c + '|' + o.id;
+  assert.equal(creux(), 50000);
+  KP.payer(S, id, 0, k, ctx(S));
+  assert.deepEqual([lire(S, id).montant, vue(S, id).payee, vue(S, id).restant, KP.resteDe(S, id, k), creux()], [50000, false, 30000, 30000, 30000]);
+  KP.enregistrer(S, brouillon(S, id), ctx(S));
+  assert.equal(vue(S, id).restant, 30000, 'le reste survit à un enregistrement');
+  const avant = JSON.stringify(lire(S, id));
+  KP.payer(S, id, 0, 'non', ctx(S));
+  assert.deepEqual([lire(S, id).montant, lire(S, id).dates.length, vue(S, id).restant], [50000, 1, 50000]);
+  KP.payer(S, id, 0, k, ctx(S));
+  assert.equal(JSON.stringify(lire(S, id)), avant);
+  // le reste marqué payé : tout est réglé, total inchangé
+  KP.payer(S, id, 1, 'main', ctx(S));
+  assert.deepEqual([lire(S, id).montant, vue(S, id).payee, creux()], [50000, true, 0]);
+  // estimée, écart ordinaire : pas de reste, le montant réel remplace l'estimation
+  const i2 = enr(S, { type: 'charges', montant: 10000, dates: [{ date: '2026-10-20', montant: 10000 }] }), o2 = op(S, c, '2026-10-22', -9000, 'VIR SYNDIC FICTIF');
+  KP.payer(S, i2, 0, c + '|' + o2.id, ctx(S));
+  assert.deepEqual([lire(S, i2).montant, vue(S, i2).payee], [9000, true]);
+});
+
+test('impôt estimé : un enregistrement entre deux prélèvements n\'empêche pas de reconnaître les suivants', async () => {
+  for (const reel of [35600, 27000]) {
+    const S = await etatFictif(), c = commun(S), dates = KP.datesDOffice('impot', 2026, 124000, AUJ);
+    const id = enr(S, { montant: 124000, dates });
+    for (const d of dates) {
+      op(S, c, d.date, -reel, IMPOT);
+      const B = ctx(S, Date.parse(d.date + 'T10:00:00Z') + 3 * 864e5);
+      KP.enregistrer(S, { type: 'autre', label: 'Sans rapport', an: 2027, etat: 'estimee', payeur: 'commun', partage: { mode: 'moitie' }, dates: [{ date: '2027-06-01', montant: 1000 }] }, B);
+    }
+    const B = ctx(S, Date.parse('2026-12-31T10:00:00Z')), s = KP.etat(B, id);
+    assert.deepEqual([s.payee, s.restant, lire(S, id).montant], [true, 0, 4 * reel]);
+  }
+});
+
+test('reste à vivre : le retard d\'un cycle passé n\'est plus déduit ; poste « Impôts » trimestriel gardé', async () => {
+  const S = await etatFictif(), rav = () => json(KB.suivi(ctx(S), 'perso', null).rav), r0 = rav();
+  enr(S, { type: 'appel', payeur: 'perso', montant: 30000, dates: [{ date: '2026-03-10', montant: 30000 }] });
+  assert.deepEqual(rav(), r0);
+  enr(S, { an: 2027, montant: 20000, dates: [{ date: '2027-09-27', montant: 20000 }] });
+  const B = ctx(S);
+  assert.equal(KP.ligneRemplacee(B, { key: 'f|Impôts', label: 'Impôts', per: 3 }, '2027-04'), false);
+  assert.equal(KP.ligneRemplacee(B, { key: 'f|Impôts', label: 'Impôts', per: 12 }, '2027-04'), true);
+});
+
 test('le module est chargé par la page', () => {
   const h = fs.readFileSync(RACINE + 'www/index.html', 'utf8');
   for (const f of ['ponctuelles.js', 'vponctuelles.js', 'ecranponctuelles.js']) assert.ok(h.includes('src="' + f + '"'), f);

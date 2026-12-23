@@ -149,38 +149,45 @@
 
   // ------------------------------------------------------------ figeage des paiements
   // Copie de l'échéance x (enregistrée ou brouillon de fiche) où chaque paiement reconnu est figé : « paye » = l'opération,
-  // montant = prélèvement réel ; le reste (montant − déjà payé) va aux dates non payées. Chaque date porte « ok » (payée).
-  // Un changement de montant, d'état ou d'année ne peut plus faire perdre un paiement. → { e, s (son état) }.
+  // montant = prélèvement réel (« prevu » garde le montant d'avant). Les dates non payées gardent leur montant : les
+  // répartir de nouveau les éloignerait des prochains prélèvements, qui ne seraient plus reconnus ; le total suit.
+  // Opération rattachée à la main d'un montant bien différent (plus de 2 € sur avis, 30 % si estimée) : plus petite, le
+  // reste devient une date non payée (« de » = l'opération) ; plus grande, elle règle aussi les dates suivantes (« pris »).
+  // Chaque date porte « ok » (payée). → { e, s (son état) }.
   function geler(B, x) {
     const e = Object.assign({}, x, { dates: x.dates.map(d => Object.assign({}, d)) });
     const L = liste(B.S).slice();
     let k = L.findIndex(y => y.id === e.id);
     if (k >= 0) L[k] = e; else k = L.push(e) - 1;
-    const s = calculer(B, L)[k];
+    const s = calculer(B, L)[k], restes = [];
     let change = false;
+    s.dates.forEach((q, i) => { e.dates[i].ok = q.payee; });
     s.dates.forEach((q, i) => {
       const d = e.dates[i];
-      d.ok = q.payee;
       if (!q.ligne) return;
       const c = cle(q.ligne), m = -q.ligne.m;
       if (d.paye !== c) { d.paye = c; change = true; }
-      if (d.montant !== m) { if (d.prevu == null) d.prevu = d.montant; d.montant = m; change = true; }
+      if (d.montant === m) return;
+      const ecart = d.montant - m, grand = !q.auto && Math.abs(ecart) > (e.etat === 'avis' ? 200 : Math.round(d.montant * 0.3));
+      if (d.prevu == null) d.prevu = d.montant;
+      d.montant = m; change = true;
+      if (grand && ecart > 0) restes.push({ apres: d, x: { date: d.date, montant: ecart, de: c, ok: false } });
+      if (grand && ecart < 0) {
+        let trop = -ecart;
+        for (const z of e.dates) if (!z.ok && trop > 0) { const v = Math.min(z.montant, trop); z.montant -= v; trop -= v; d.pris = (d.pris || 0) + v; }
+      }
     });
-    if (change) equilibrer(e);
+    if (change) {
+      for (const z of restes) e.dates.splice(e.dates.indexOf(z.apres) + 1, 0, z.x);
+      e.dates = e.dates.filter(d => d.ok || d.montant > 0);
+      e.montant = totalDates(e.dates);
+    }
     return { e, s: change ? calculer(B, L)[k] : s };
   }
   const figer = (B, x) => geler(B, x).e;
-  // Total gardé, réparti sur les dates non payées ; s'il ne couvre pas le payé (ou si tout est payé), il devient le payé
-  // (l'ancien total est gardé dans « prevu »). Les dates à 0 € non payées disparaissent.
-  function equilibrer(e) {
-    const tot = e.montant, libres = e.dates.filter(d => !d.ok), paye = e.dates.filter(d => d.ok).reduce((t, d) => t + d.montant, 0);
-    let nv = tot;
-    if (!libres.length) nv = paye;
-    else if (tot - paye <= 0) { libres.forEach(d => { d.montant = 0; }); nv = paye; }
-    else distribuer(libres, tot - paye, e.retouche);
-    e.dates = e.dates.filter(d => d.ok || d.montant > 0);
-    if (nv !== tot) { if (e.prevu == null) e.prevu = tot; e.montant = nv; }
-  }
+  const totalDates = L => L.reduce((t, d) => t + d.montant, 0);
+  // Reste à payer après le rattachement de l'opération c (centimes ; 0 : elle règle tout ce qui était prévu à cette date).
+  const resteDe = (S, id, c) => { const e = trouver(S, id); return e ? totalDates(e.dates.filter(d => d.de === c && !fixe(d))) : 0; };
   const etat = (B, id) => etats(B).find(s => s.e.id === id) || null;
   // Dates non payées, avec leur échéance.
   const payeurDe = e => (e.payeur === 'perso' ? 'perso' : 'commun');
@@ -225,11 +232,11 @@
   // ------------------------------------------------------------ pas de double compte
   const anneesDe = (B, type, payeur) => new Set(liste(B.S).filter(e => e.type === type && (!payeur || payeurDe(e) === payeur)).map(e => String(e.an)));
   const estLigneFonciere = txt => { const L = norme(txt); return RX_FONCI.test(L) && !RX_PAS_TF.test(L); };
-  // Ligne périodique du budget commun (« Taxe foncière », « Impôts ») : son occurrence du mois m est remplacée par
+  // Ligne annuelle du budget commun (« Taxe foncière », « Impôts ») : son occurrence du mois m est remplacée par
   // l'échéance de la même année (taxe foncière : quel que soit le payeur ; impôt : payé par le commun). Une ligne
-  // mensuelle est toujours gardée (la fiche avertit).
+  // plus fréquente est toujours gardée (la fiche avertit).
   function ligneRemplacee(B, a, m) {
-    if (!(+a.per > 1)) return false;
+    if (!(+a.per >= 12)) return false;                          // acomptes en cours d'année : gardés (la fiche avertit)
     const an = m.slice(0, 4);
     if (a.key === 'f|Impôts') return anneesDe(B, 'impot', 'commun').has(an);
     return estLigneFonciere(a.label + ' ' + a.key) && anneesDe(B, 'fonciere').has(an);
@@ -257,7 +264,7 @@
     const I = KC() ? KC().reglages(B).impots : null, L = norme(libelle);
     const fisc = !!(I && I.motif && I.motif.test(libelle) && !RX_PAS_IMPOT.test(L)), solde = !!(I && I.solde && I.solde.test(libelle));
     if (source === 'contrat') {
-      if (!(+per > 1)) return false;
+      if (!(+per >= 12)) return false;
       const an = date.slice(0, 4);
       if (estLigneFonciere(libelle)) return anneesDe(B, 'fonciere').has(an);
       return (poste === 'f|Impôts' || solde || fisc) && anneesDe(B, 'impot', sc).has(an);
@@ -272,18 +279,19 @@
     const ctr = (B.D.contrats || []).filter(c => c.sc === 'commun' && (+c.per || 1) === 1 && c.montant > 0);
     let t = 0;
     for (const a of KB().postes(B, 'commun').lignes) {
-      if (!a.on || a.per > 1 || !(a.amt > 0) || !meme(a.label + ' ' + a.key, a.key)) continue;
+      if (!a.on || a.per >= 12 || !(a.amt > 0) || !meme(a.label + ' ' + a.key, a.key)) continue;
       const c = ctr.filter(x => x.poste === a.key);
       t += c.length ? c.reduce((v, x) => v + x.montant, 0) : a.amt;
     }
     return t || ctr.filter(c => meme(c.label + ' ' + (c.motif || ''), c.poste)).reduce((v, c) => v + c.montant, 0);
   }
-  // Échéances personnelles non payées à compter au reste à vivre : celles du cycle [du, au] et les retards (comme la
-  // trésorerie, où une date passée non payée compte aujourd'hui). → { total, fonciere, impot } (centimes).
+  // Échéances personnelles non payées datées dans le cycle [du, au] (reste à vivre). Un retard d'un cycle passé n'y compte
+  // plus : non rattaché, il serait déduit sans fin alors que l'argent est souvent déjà sorti ; la carte le signale.
+  // → { total, fonciere, impot } (centimes).
   function aVivre(B, du, au) {
     const out = { total: 0, fonciere: 0, impot: 0 };
     for (const { e, d } of dues(B, 'perso')) {
-      if (d.date > au && d.date >= B.auj) continue;
+      if (d.date < du || d.date > au) continue;
       out.total += d.montant;
       if (e.type === 'fonciere' || e.type === 'impot') out[e.type] += d.montant;
     }
@@ -315,7 +323,7 @@
     const vus = new Set();
     for (const s of etats(B)) {
       let v = reste('echeance|' + s.e.id);
-      const c = s.e.type === 'impot' && !s.payee ? 'impots|' + (+s.e.an - 1) : null;
+      const c = s.e.type === 'impot' && !s.payee && payeurDe(s.e) === 'commun' ? 'impots|' + (+s.e.an - 1) : null;
       if (c && !vus.has(c)) { vus.add(c); v += reste(c); }
       out.set(s.e.id, v);
     }
@@ -351,6 +359,7 @@
     for (const y of [Y - 1, Y]) {
       try {
         if (y === Y - 1 && (!X.FI.avis[y] || B.auj > Y + '-09-25')) continue;
+        if (y === Y && B.auj < Y + '-07-01') continue;            // estimation d'une année à peine commencée
         const R = F.annee(X, y), montant = Math.round((+R.solde || 0) * 100);
         if (montant >= 100 && !deja('impot', y + 1)) out.push({ type: 'impot', an: y + 1, montant, etat: R.kind === 'avis' ? 'avis' : 'estimee' });
       } catch (e) { /* estimation indisponible */ }
@@ -393,6 +402,8 @@
       const o = { date: d.date, montant: Math.max(0, Math.round(+d.montant || 0)) };
       if (typeof d.paye === 'string' && d.paye) o.paye = d.paye.slice(0, 160);
       if (montantOk(d.prevu)) o.prevu = d.prevu;
+      if (montantOk(d.pris) && d.pris > 0) o.pris = d.pris;
+      if (typeof d.de === 'string' && d.de) o.de = d.de.slice(0, 160);
       return o;
     }).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
     const P = x.partage || {}, mode = ['moitie', 'impot', 'autre'].indexOf(P.mode) >= 0 ? P.mode : 'moitie';
@@ -405,7 +416,6 @@
       partage: mode === 'autre' ? { mode, pg: Math.min(100, Math.max(0, +P.pg || 0)) } : { mode }
     };
     if (x.retouche) e.retouche = true;
-    if (montantOk(x.prevu)) e.prevu = x.prevu;
     return e;
   }
   // Remplace (ou ajoute) l'échéance d'identifiant e.id, sans toucher aux entrées mal formées.
@@ -426,22 +436,17 @@
     const avant = instantane(S);
     if (B) figerTout(S, B);
     const old = x.id ? trouver(S, x.id) : null;
-    let y = x, repris = false;
+    let y = x;
     if (B && old) {
       // paiement reconnu depuis l'ouverture de la fiche
       y = Object.assign({}, x, { dates: x.dates.map(d => Object.assign({}, d)) });
       for (const d of y.dates) {
         const o = d.paye == null && old.dates.find(o => o.date === d.date && o.paye && o.paye !== 'non' && o.paye !== 'main' && !y.dates.some(z => z.paye === o.paye));
-        if (o) { d.paye = o.paye; d.montant = o.montant; repris = true; }
+        if (o) { d.paye = o.paye; d.montant = o.montant; if (o.prevu != null) d.prevu = o.prevu; }
       }
     }
     let e = propre(y);
     if (!e.dates.length || !(e.montant > 0)) { annuler(S, avant); throw new Error('Montant et date sont nécessaires.'); }
-    if (repris) {
-      const f = figer(B, Object.assign({}, e, { montant: Math.max(0, Math.round(+x.montant || e.montant)) }));
-      equilibrer(f);
-      e = propre(f);
-    }
     poser(S, e);
     if (B) { e = propre(figer(B, e)); poser(S, e); }
     return { avant, id: e.id };
@@ -462,17 +467,21 @@
     const d = e.dates[i];
     if (valeur && valeur !== 'main' && valeur !== 'non') for (const y of liste(S)) for (const z of y.dates) if (z.paye === valeur) delete z.paye;
     if (valeur) d.paye = valeur; else delete d.paye;
-    // détachée : les montants prévus avant le figeage reviennent
-    if ((!valeur || valeur === 'non') && (d.prevu != null || e.prevu != null)) {
-      const total = e.prevu != null ? e.prevu : e.montant, date = d.date;
-      if (d.prevu != null) d.montant = d.prevu;
-      delete d.prevu; delete e.prevu;
-      const paye = z => z.paye != null && z.paye !== 'non';
-      if (!e.retouche && (e.type === 'impot' || e.type === 'fonciere') && !e.dates.some(paye)) {
-        const non = new Set(e.dates.filter(z => z.paye === 'non').map(z => z.date));
-        e.dates = datesDOffice(e.type, e.an, total, null).map(z => (non.has(z.date) || z.date === date && valeur === 'non' ? Object.assign(z, { paye: 'non' }) : z));
-      } else distribuer(e.dates.filter(z => !paye(z)), Math.max(0, total - e.dates.filter(paye).reduce((t, z) => t + z.montant, 0)), e.retouche);
-      e.montant = e.dates.reduce((t, z) => t + z.montant, 0);
+    // détachée : le montant prévu avant le figeage revient, son reste non payé disparaît, ce qu'elle réglait aussi est rendu
+    if ((!valeur || valeur === 'non') && d.prevu != null) {
+      const c = x.dates[i].paye, liees = e.dates.filter(z => z !== d && z.de === c);
+      d.montant = Math.max(0, d.prevu - totalDates(liees.filter(fixe)));
+      e.dates = e.dates.filter(z => !(liees.includes(z) && !fixe(z)));
+      const pris = d.pris || 0, date = d.date;
+      delete d.prevu; delete d.pris;
+      if (pris) {
+        const autres = e.dates.filter(z => z !== d && !fixe(z));
+        if (!e.retouche && (e.type === 'impot' || e.type === 'fonciere') && !e.dates.some(fixe)) {
+          const non = new Set(e.dates.filter(z => z.paye === 'non').map(z => z.date));
+          e.dates = datesDOffice(e.type, e.an, totalDates(e.dates) + pris, null).map(z => (non.has(z.date) || z.date === date && valeur === 'non' ? Object.assign(z, { paye: 'non' }) : z));
+        } else (autres[autres.length - 1] || d).montant += pris;
+      }
+      e.montant = totalDates(e.dates);
     }
     poser(S, B ? propre(figer(B, e)) : e);
     return avant;
@@ -487,8 +496,9 @@
     for (const x of L) {
       const f = B ? figer(B, x) : Object.assign({}, x, { dates: x.dates.map(d => Object.assign({ ok: d.paye != null && d.paye !== 'non' }, d)) });
       if (f.dates.every(d => d.ok)) continue;
-      f.montant = montant; delete f.prevu; f.etat = 'avis';
-      equilibrer(f);
+      f.etat = 'avis';
+      distribuer(f.dates.filter(d => !d.ok), Math.max(0, montant - totalDates(f.dates.filter(d => d.ok))), f.retouche);
+      f.dates = f.dates.filter(d => d.ok || d.montant > 0);
       poser(S, propre(f));
       change = true;
     }
@@ -496,6 +506,6 @@
   }
 
   g.KladPonctuelles = { TYPES, COURTS, LIBRES, AVANT, APRES, liste, trouver, nom, generique, cle, repartir, datesDOffice, redistribuer, correspond, etats, etat, dues,
-    calculer, figer, geler, paiements, lignesPayees, candidats, estLigneFonciere, ligneRemplacee, soldeRemplace, memeObjet, duesDuMois, provisionLigne, mensuelPrevu, controler, aVivre, partMoi, deCote, moisEntiers, calculProvision, provision,
+    calculer, figer, geler, resteDe, paiements, lignesPayees, candidats, estLigneFonciere, ligneRemplacee, soldeRemplace, memeObjet, duesDuMois, provisionLigne, mensuelPrevu, controler, aVivre, partMoi, deCote, moisEntiers, calculProvision, provision,
     totalProvisions, propositions, instantane, annuler, propre, enregistrer, supprimer, payer, avisFoncier };
 })(typeof window !== 'undefined' ? window : globalThis);

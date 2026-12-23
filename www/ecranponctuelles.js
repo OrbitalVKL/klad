@@ -30,7 +30,7 @@
   // fiche d'une échéance enregistrée : paiements reconnus figés (montants réels, reste réparti)
   function depuis(x) {
     const e = KP.figer(A.budget(), x);
-    return { id: e.id, type: e.type, label: e.label || '', an: e.an, etat: e.etat, montant: e.montant, texte: texte(e.montant), dates: e.dates, prevu: e.prevu,
+    return { id: e.id, type: e.type, label: e.label || '', an: e.an, etat: e.etat, montant: e.montant, texte: texte(e.montant), dates: e.dates,
       payeur: e.payeur, mode: (e.partage && e.partage.mode) || 'moitie', pg: e.partage && e.partage.pg != null ? e.partage.pg : 50, retouche: !!e.retouche, modeChoisi: true };
   }
   const titre = () => (br && br.id ? KP.nom({ type: br.type, label: br.label }) : br ? KP.TYPES[br.type] : 'Grosse échéance');
@@ -82,7 +82,6 @@
   function dates(montant) {
     const B = A.budget();
     br.montant = montant;
-    delete br.prevu;
     br.dates = KP.redistribuer(br.type, br.an, montant, br.dates, br.retouche, B.auj);
     if (sel != null && !br.dates[sel]) sel = null;
   }
@@ -126,7 +125,6 @@
       const v = F.saisie(t.value);
       br.dateIllisible = v == null;
       if (v == null || v === d.montant) return;
-      delete br.prevu;
       // le total des dates est le montant
       d.montant = v; br.retouche = true;
       br.montant = br.dates.reduce((s, x) => s + x.montant, 0); br.texte = texte(br.montant);
@@ -140,7 +138,7 @@
     const an = br.type === 'impot' || br.type === 'fonciere' ? br.an : +br.dates[0].date.slice(0, 4);
     let r;
     try {
-      r = KP.enregistrer(S(), { id: br.id, type: br.type, label: br.label, an, etat: br.etat, montant: br.montant, prevu: br.prevu, dates: br.dates.filter(d => d.montant > 0), payeur: br.payeur, partage: { mode: br.mode, pg: br.pg }, retouche: br.retouche }, A.budget());
+      r = KP.enregistrer(S(), { id: br.id, type: br.type, label: br.label, an, etat: br.etat, montant: br.montant, dates: br.dates.filter(d => d.montant > 0), payeur: br.payeur, partage: { mode: br.mode, pg: br.pg }, retouche: br.retouche }, A.budget());
     } catch (e) { A.toast(e.message, true); return; }
     journal(br.id ? 'modifiée' : 'ajoutée', br.type);
     br = null;
@@ -153,7 +151,7 @@
     const e = KP.trouver(S(), id);
     if (!br || br.id !== id || !e) return;
     const x = depuis(e);
-    Object.assign(br, { dates: x.dates, montant: x.montant, texte: x.texte, prevu: x.prevu });
+    Object.assign(br, { dates: x.dates, montant: x.montant, texte: x.texte });
   }
   function rafraichir(id) {
     muet = true;
@@ -169,6 +167,8 @@
     rattacher = false; sel = i;
     journal(quoi, type);
     rafraichir(id);
+    const reste = KP.resteDe(S(), id, valeur);
+    if (reste) msg += ' Reste ' + F.montant(reste) + ' à payer (« Marquer payée » si tout est réglé).';
     A.toastAnnuler(msg, () => { KP.annuler(S(), avant); rafraichir(id); });
   }
   corps.addEventListener('click', ev => {

@@ -211,22 +211,26 @@ réelles (contrôle de l'architecte) ; 1.0.0 identique à la 0.10.11 sur les jeu
   habitation, acompte, à la source. Au-delà, et pour les autres types : rattachement à la main. Libellés comparés sans
   accents.
 - **Figeage** (`figer` / `geler`) : à tout enregistrement d'une fiche (et avant « marquer payée », rattachement, avis
-  foncier), chaque paiement reconnu est écrit dans `paye` avec le montant réellement prélevé ; seul le reste (montant −
-  déjà payé) est réparti. Le montant d'avant est gardé (`prevu`) et revient si l'on détache.
+  foncier), chaque paiement reconnu est écrit dans `paye` avec le montant réellement prélevé (`prevu` : montant d'avant,
+  rendu si l'on détache). Les dates non payées gardent leur montant (sinon les prélèvements suivants ne seraient plus
+  reconnus) ; le reste n'est réparti que si l'utilisateur change le montant. Rattachement à la main d'une opération bien
+  plus petite : le reste devient une date non payée (`de`), dit dans le message ; bien plus grande : elle règle aussi
+  les dates suivantes (`pris`).
 - Synchro : `paye` suit l'opération (en cours → comptabilisée, doublons, réassociation). Opération disparue : impôt et
   taxe recherchés de nouveau ; autres types : « opération rattachée introuvable », comptée payée, détachable.
 - Entrée mal formée (date, montant, type) : ignorée partout, jamais effacée.
-- Pas de double compte : ligne budget « Taxe foncière » **non mensuelle** (quel que soit le payeur) et « Impôts » non
-  mensuelle (échéance du commun) de la même année remplacées, avec leur provision ; contrats non mensuels de même ;
-  « solde étalé » remplacé ; solde détecté en plusieurs fois écarté des prochaines échéances. Ligne **mensuelle** :
+- Pas de double compte : ligne budget « Taxe foncière » **annuelle** (quel que soit le payeur) et « Impôts »
+  annuelle (échéance du commun) de la même année remplacées, avec leur provision ; contrats annuels de même ;
+  « solde étalé » remplacé ; solde détecté en plusieurs fois écarté des prochaines échéances. Ligne **plus fréquente** :
   gardée, avec un avertissement dans la fiche.
 - Comptage : trésorerie (retards au jour même), fin de mois et marge du commun (dates jusqu'à la fin du mois, retards
-  compris), reste à vivre (perso : dates du cycle et retards, moins ce que les postes « Taxe foncière » / « Impôts »
+  compris), reste à vivre (perso : dates du cycle affiché, sans les retards des cycles passés, moins ce que les postes « Taxe foncière » / « Impôts »
   attendent déjà), prochaines échéances (retard à la date du jour, « en retard »).
 - Provision : l'argent de côté couvre d'abord les retards. Paiement d'impôt : enveloppe de l'échéance, puis le reste sur
   « Impôts » de l'année d'avant. Affectation « Échéance » : garde le type (équilibre stable après suppression).
 - Fiche : saisie invalide ou contradictoire refusée ; type et année figés dès qu'une date est payée ; pas de nouveau
   dessin pendant une saisie ; brouillon vidé à la fermeture et au verrouillage.
+- Limite : du 1er janvier au 30 juin, le solde d'impôt n'est pas proposé sans avis saisi (à ajouter à la main).
 - Points d'entrée : `commun.js` (`tresorerie`, `enveloppes`, `statuts` : « grosse échéance », enveloppe `echeance|id`
   hors équilibre pour l'impôt), `budget.js` (`echeances`, `resteAVivre`), `fisc.js` (`tfPayee`, alerte non répétée),
   `resume.js` (nom générique seulement, type `contract`), `demo.js` (libellés libres masqués).
