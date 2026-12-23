@@ -1517,7 +1517,7 @@ pre#log{font:12px/1.45 var(--mono);background:var(--surface-2);border-radius:12p
 .sh-back{all:unset;cursor:pointer;flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--surface-2);color:var(--ink-2);font-size:20px}
 
 /* Messages : comme l'ancienne version, au-dessus de la barre d'onglets ; « Annuler » pendant 10 s */
-#toast{position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:calc(var(--tbh,76px) + 10px);touch-action:none;cursor:pointer;user-select:none;-webkit-user-select:none;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:13.5px;z-index:100;max-width:calc(100vw - 32px);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
+#toast{position:fixed;width:max-content;box-sizing:border-box;left:50%;transform:translateX(-50%) translateY(20px);bottom:calc(var(--tbh,76px) + 10px);touch-action:none;cursor:pointer;user-select:none;-webkit-user-select:none;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:13.5px;z-index:100;max-width:calc(100vw - 32px);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:auto}
 /* 1.0.1 : volet ouvert → message en haut de l'écran, sans couvrir les boutons du volet */
 html.volet-ouvert #toast{top:calc(10px + env(safe-area-inset-top,0px));bottom:auto;transform:translateX(-50%) translateY(-20px)}

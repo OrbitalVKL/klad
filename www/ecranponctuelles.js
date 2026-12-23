@@ -168,7 +168,7 @@
     journal(quoi, type);
     rafraichir(id);
     const reste = KP.resteDe(S(), id, valeur);
-    if (reste) msg += ' Reste ' + F.montant(reste) + ' à payer (« Marquer payée » si tout est réglé).';
+    if (reste) msg = 'Opération rattachée : reste ' + F.montant(reste) + ' à payer.';
     A.toastAnnuler(msg, () => { KP.annuler(S(), avant); rafraichir(id); });
   }
   corps.addEventListener('click', ev => {
