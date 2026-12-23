@@ -806,7 +806,7 @@
   function allerVue(v) {
     if (!key || !S) return;
     try {
-      if (v === 'trier' && A().trier) A().trier('nv', 'tout');
+      if (v === 'trier' && A().trier) A().trier('av', 'tout');
       else A().montrer('accueil');
     } catch (e) { /* écran indisponible */ }
   }

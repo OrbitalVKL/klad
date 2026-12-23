@@ -72,6 +72,20 @@
 
     <!-- ================= DÉTAIL D'UNE OPÉRATION (page, 0.10.2) ================= -->
     <div id="view-op" class="vue" hidden style="display:grid;gap:14px"><section class="panel op-page" aria-label="Détail de l'opération"><div id="opDetail"></div></section></div>
+    <!-- ================= TRIER (page, 2.6.0) : une carte par opération à vérifier ================= -->
+    <div id="view-trier" class="vue" hidden>
+      <div id="tri-scope"></div>
+      <div class="tri-h" id="tri-h"><span class="tri-bar" aria-hidden="true"><b></b></span><span class="tri-n num" id="tri-n"></span></div>
+      <p class="tri-note" id="tri-note" hidden></p>
+      <div class="tri-p" id="tri-pile"></div>
+      <div class="tri-fin" id="tri-fin" hidden><p class="tri-ok"><span aria-hidden="true">✓ </span><span id="tri-fin-t">Tout est trié</span></p><button type="button" class="btn primary" data-t="fin">Retour à l'Aperçu</button></div>
+      <div class="tri-b" id="tri-b" role="group" aria-label="Que faire de cette opération">
+        <button type="button" data-t="ch"><span class="tri-r ch"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/></svg></span><span><span aria-hidden="true">← </span>Changer</span></button>
+        <button type="button" data-t="plus"><span class="tri-r"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span><span>Plus tard</span></button>
+        <button type="button" data-t="ok"><span class="tri-r ok"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg></span><span>C'est bon<span aria-hidden="true"> →</span></span></button>
+      </div>
+      <p class="sr" id="tri-live" aria-live="polite"></p>
+    </div>
     <!-- ================= ÉQUILIBRE ================= -->
     <div id="view-appart" class="vue inf-auto" hidden style="display:grid;gap:18px"><div class="sv-bar" id="sv-eq"></div><div id="appart-corps" style="display:grid;gap:18px"></div></div>
     <!-- ================= IMPÔTS ================= -->
@@ -250,7 +264,6 @@
     <section id="secRav" data-titre="Reste à vivre"><div id="ravCorps"></div></section>
 
     <section id="secClasser" data-titre="Classer"><div id="clsCorps"></div></section>
-    <section id="secTri" data-titre="À voir"><div id="triCorps"></div></section>
 
     <section id="secClassement" data-titre="Classement"><div id="classementCorps"></div></section>
     <section id="secIcone" data-titre="Icône de la catégorie"><div id="iconeCorps"></div></section>

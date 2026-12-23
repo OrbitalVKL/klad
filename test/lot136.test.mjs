@@ -111,5 +111,6 @@ test('affichage : contrats (pastille sous le texte), Impôts (titres), graphique
   assert.match(vf, /<h3 class="obs-h3">Points à suivre<\/h3>/);
   assert.match(css, /\.chartbox\{height:auto;min-height:240px\}\s*$/m);
   assert.match(css, /\.cat-t\{[^}]*hyphens:auto/);
-  assert.match(app, /filtre\.cat === '__av' \? opsListe\.filter\(aTrier\)\.length/);
+  // 2.6.0 : le bouton compte les cartes de l'écran « Trier » (lot260 vérifie que c'est le nombre de la pastille)
+  assert.match(app, /filtre\.cat === '__av'\) \? fileTri\(perimOps, filtre\.cat === '__nc'\)\.length/);
 });

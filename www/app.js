@@ -185,17 +185,17 @@
   // ------------------------------------------------------------ écrans et onglets (comme l'ancienne version)
   // Onglets : Budget (périmètre perso), Opérations, Commun (budget du compte commun), Plus (volet) ; depuis Plus :
   // Équilibre, Impôts, Épargne, Relevés et sauvegarde.
-  const VUES = { accueil: 'view-accueil', budget: 'view-budget', commun: 'view-budget', operations: 'view-budget', operation: 'view-op', plus: 'view-plus',
+  const VUES = { accueil: 'view-accueil', budget: 'view-budget', commun: 'view-budget', operations: 'view-budget', operation: 'view-op', trier: 'view-trier', plus: 'view-plus',
     appartement: 'view-appart', impots: 'view-impots', epargne: 'view-epargne', crypto: 'view-crypto', donnees: 'view-data', sauvegarde: 'view-save' };
   // 1.1 : onglet Patrimoine (Impôts, Foncier, Épargne, Crypto : écrans de ecranfisc.js)
   const PATRIMOINE = ['impots', 'epargne', 'crypto'];
-  const TITRES = { accueil: 'Aperçu', budget: 'Budget', commun: 'Commun', operations: 'Opérations', operation: 'Opération', plus: 'Plus', appartement: 'Commun',
+  const TITRES = { accueil: 'Aperçu', budget: 'Budget', commun: 'Commun', operations: 'Opérations', operation: 'Opération', trier: 'Trier', plus: 'Plus', appartement: 'Commun',
     impots: 'Patrimoine', epargne: 'Patrimoine', crypto: 'Patrimoine', donnees: 'Relevés des comptes', sauvegarde: 'Sauvegarde' };
   // Écrans « page » ouverts depuis un autre (bouton Retour de l'en-tête et retour d'Android) : écran d'où l'on vient
   // (par défaut : la liste des opérations, Plus).
   // 2.1 : Budget (Moi) et Commun (Nous) sont l'Aperçu ; leurs sous-vues (Tendance, Contrats, Trésorerie) et l'Équilibre
   // ont un Retour vers la page principale (retourPossible, retourEcran).
-  const RETOUR = { operation: 'operations', donnees: 'plus', sauvegarde: 'plus', appartement: 'commun' };
+  const RETOUR = { operation: 'operations', trier: 'accueil', donnees: 'plus', sauvegarde: 'plus', appartement: 'commun' };
   const SV_HAUT = { perso: 'suivi', commun: 'mois' };
   const EBui = () => window.KladEcranBudget ? window.KladEcranBudget.ui : null;
   // sous-vue affichée de Budget / Commun (« suivi », « mois » : page principale de l'Aperçu)
@@ -217,12 +217,15 @@
     }
     const avant = vue;
     pos[avant] = window.scrollY;
-    if (RETOUR[v] && avant !== v) retourDe[v] = avant;
+    // 2.6.0 : l'écran d'où l'on vient à « Trier » est posé par trier() (le retour depuis le détail d'une carte ne le change pas)
+    if (RETOUR[v] && avant !== v && v !== 'trier') retourDe[v] = avant;
     vue = v;
     if (v === 'budget') { scope = 'perso'; apCote = 'moi'; }
     else if (v === 'commun') { scope = 'commun'; apCote = 'nous'; }
     const html = document.documentElement;
     html.classList.toggle('ops-mode', v === 'operations');
+    html.classList.toggle('tri-mode', v === 'trier');
+    annulerGeste();
     if (v !== 'operations') html.classList.remove('q-open');
     for (const id of new Set(Object.values(VUES))) $(id).hidden = id !== VUES[v];
     document.querySelectorAll('[data-scope]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scope === scope)));
@@ -235,7 +238,7 @@
   // En-tête : titre, ligne du dessus (période), pastille de synchro, recherche (opérations), thème.
   function chrome() {
     // 2.0 : Budget, Commun et Équilibre s'ouvrent depuis l'Aperçu (plus d'onglet à eux)
-    const tb = RETOUR[vue] === 'plus' ? 'plus' : vue === 'operation' ? 'operations' : vue === 'appartement' || vue === 'budget' || vue === 'commun' ? 'accueil' : PATRIMOINE.indexOf(vue) >= 0 ? 'patrimoine' : vue;
+    const tb = RETOUR[vue] === 'plus' ? 'plus' : vue === 'operation' ? (retourDe.operation === 'trier' ? 'trier' : 'operations') : vue === 'appartement' || vue === 'budget' || vue === 'commun' ? 'accueil' : PATRIMOINE.indexOf(vue) >= 0 ? 'patrimoine' : vue;
     $('ah-back').hidden = !retourPossible();
     document.querySelectorAll('#app-tb [data-tab]').forEach(b => { if (b.dataset.tab === tb) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     $('ah-title').textContent = (vue === 'budget' || vue === 'commun') ? ({ tendance: 'Tendance', contrats: 'Contrats', tresorerie: 'Trésorerie' }[svCourante()] || 'Aperçu') : TITRES[vue] || 'Accueil';
@@ -248,6 +251,9 @@
         if (per && per.past) e += ' · terminé'; } catch (x) { e = ''; }
     } else if (S && vue === 'operations') {
       e = (perOps.k === 'tout' ? 'Toutes' : bornesOps().libelle) + ' · ' + ({ perso: 'Perso', commun: 'Commun', tout: 'Perso et commun' }[perimOps]);
+    } else if (S && vue === 'trier' && tri) {
+      const n = tri.nc ? fileTri().length : compteursAV()[tri.perim];
+      e = n ? n + (n > 1 ? ' opérations ' : ' opération ') + (tri.nc ? 'non classée' + (n > 1 ? 's' : '') : 'à vérifier') : tri.nc ? 'Rien à classer' : 'Rien à vérifier';
     } else if (S && vue === 'appartement') {
       e = 'Équilibre des apports';
     } else if (S && vue === 'operation') {
@@ -267,7 +273,11 @@
     if (!b || !S) return;
     const k = b.dataset.tab;
     if (k === 'plus') { montrer('plus', { force: true, haut: true }); return; }
-    if (k === 'trier') { trier('nv', 'tout'); return; }            // 2.0 : bouton central
+    if (k === 'trier') {                                           // 2.0 : bouton central
+      // déjà ouvert avec une carte à vérifier : haut de page ; file finie ou « non classées » seulement : toute la file
+      if (vue === 'trier' && tri && !tri.nc && tri.tete) window.scrollTo({ top: 0, behavior: 'auto' }); else trier('av', 'tout');
+      return;
+    }
     if (k === 'patrimoine') {
       if (PATRIMOINE.indexOf(vue) >= 0) { window.scrollTo({ top: 0, behavior: 'auto' }); return; }
       montrer(window.KladEcranFisc ? window.KladEcranFisc.vuePatrimoine() : 'impots', { force: true, haut: true }); return;
@@ -353,7 +363,8 @@
     if (!deja) requestAnimationFrame(() => requestAnimationFrame(() => { v.querySelector('.sheet-scrim').classList.add('on'); v.querySelector('.sheet').classList.add('on'); }));
   }
   function fermerVolet(vite) {
-    tri = null;                     // fermer le volet arrête « Trier une à une »
+    // 2.6.0 : volet « Classer » ouvert depuis une carte de « Trier » et refermé : la pile est remise à jour
+    if (cls && cls.tri) { cls.tri = null; if (tri) tri.retenue = false; if (S && vue === 'trier') renderTri(); }
     const v = $('volet');
     v.querySelector('.sheet-scrim').classList.remove('on'); v.querySelector('.sheet').classList.remove('on');
     const fin = () => { while (pile.length) $('rangement').appendChild($(pile.pop())); v.hidden = true; document.documentElement.classList.remove('volet-ouvert'); };
@@ -571,6 +582,7 @@
     renderHaut();
     if (vue === 'operations') renderOps(true);
     if (vue === 'operation') renderDetail();
+    if (vue === 'trier') renderTri();
     if (vue === 'plus') renderPlus();
     rendus.forEach(fn => { try { fn({}); } catch (e) { log('err', 'Affichage : ' + (e.message || e)); } });
     chrome();
@@ -627,7 +639,7 @@
     const act = ev.target.closest('[data-act]');
     if (!act) return;
     if (act.dataset.act === 'sync') synchro('manuel');
-    else if (act.dataset.act === 'trier') trier('nv', 'tout');
+    else if (act.dataset.act === 'trier') trier('av', 'tout');
     else if (act.dataset.act === 'sauvegarde') montrer('sauvegarde', { force: true, haut: true });
   }
   // 2.0 : glisser horizontalement sur l'Aperçu : Moi ⇄ Nous ; 2.1 : sur la page principale de Budget / Commun aussi
@@ -730,10 +742,10 @@
     const imp = perimOps !== 'perso' ? Vu.filtrer(S, Object.assign({}, base, { cat: '__imp' }), cx).length : null;
     const eca = perimOps !== 'perso' ? Vu.filtrer(S, Object.assign({}, base, { cat: '__eca' }), cx).length : null;
     $('app-chips').innerHTML = Vu.filtres(S, filtre, cx, { unseen, nc, int, imp, eca, visiblesNonVues: opsListe.some(o => !KC.vue(S, o)) });
-    // « Trier une à une » : avec le filtre Non vues ou Non classées
-    // 1.3.6 : aussi avec « À vérifier » (ouvert depuis l'Accueil) : non vues puis non classées, en une seule file
-    const nTri = filtre.nonVues || filtre.cat === '__nc' ? opsListe.filter(o => filtre.nonVues ? !KC.vue(S, o) : true).length
-      : filtre.cat === '__av' ? opsListe.filter(aTrier).length : 0;
+    // « Trier une à une » : avec le filtre Non vues, Non classées ou « À vérifier » ; 2.6.0 : le nombre est celui des
+    // cartes de l'écran « Trier » (tout le périmètre à vérifier, ou les non classées seulement) ; sans objet sur un seul
+    // compte ou une recherche, que cet écran ne suit pas
+    const nTri = opsListe.length && !filtre.compte && !filtre.q && (filtre.nonVues || filtre.cat === '__nc' || filtre.cat === '__av') ? fileTri(perimOps, filtre.cat === '__nc').length : 0;
     $('ops-tri').hidden = !nTri;
     $('ops-tri').innerHTML = nTri ? '<button type="button" class="btn primary" data-tri="1">' + (filtre.cat === '__nc' ? 'Classer une à une' : 'Trier une à une') + ' (' + nTri + ')</button>' : '';
   }
@@ -809,7 +821,7 @@
     if (perimOps === 'perso' && (filtre.cat === '__imp' || filtre.cat === '__eca')) filtre.cat = '';
     opsFin = 0; renderOps(true);
   });
-  $('ops-tri').addEventListener('click', ev => { if (ev.target.closest('[data-tri]')) trier(filtre.cat === '__nc' ? 'nc' : 'nv'); });
+  $('ops-tri').addEventListener('click', ev => { if (ev.target.closest('[data-tri]')) trier(filtre.cat === '__nc' ? 'nc' : 'av', perimOps); });
   $('app-chips').addEventListener('click', ev => {
     const b = ev.target.closest('[data-f]');
     if (!b) return;
@@ -1150,8 +1162,8 @@
     // mot présent dans le libellé. 2.4.0 : « Classer aussi les autres » n'est plus activé d'office ; le volet indique
     // combien d'autres opérations contiennent ce mot (demande du propriétaire, 11/11/2026).
     const mot = KC.motPropose(o.libelle);
-    cls = { cid, id, st: { cat, sub: r.nc ? cat : r.sub, autres: false, mot, compte: false, sens: '', toutes: false, nouvelle: null }, sub0: r.nc ? cat : r.sub, tri: !!(opts && opts.tri) };
-    ouvrirVolet('secClasser', { empiler: !!empiler, titre: opts && opts.titre });
+    cls = { cid, id, st: { cat, sub: r.nc ? cat : r.sub, autres: false, mot, compte: false, sens: '', toutes: false, nouvelle: null }, sub0: r.nc ? cat : r.sub, tri: (opts && opts.tri) || null };
+    ouvrirVolet('secClasser', { empiler: !!empiler });
   }
   function concerneesCls() {
     const st = cls.st;
@@ -1173,7 +1185,7 @@
     const o = cls && trouverOp(cls.cid, cls.id);
     if (!o) { $('clsCorps').innerHTML = '<p class="muted">Opération introuvable.</p>'; return; }
     const L = concerneesCls();
-    $('clsCorps').innerHTML = Vu.classer(S, o, ctx(), cls.st, L.length, { equilibre: equilibrePossible(o), tri: cls.tri && !!tri, apercu: L, semblables: nbSemblables() });
+    $('clsCorps').innerHTML = Vu.classer(S, o, ctx(), cls.st, L.length, { equilibre: equilibrePossible(o), apercu: L, semblables: nbSemblables() });
     if (cls.st.nouvelle) { const i = $('clsNcNom'); if (i) i.focus(); }
   }
   function majCompte() {
@@ -1233,7 +1245,6 @@
     if (li) { ouvrirOp(li.dataset.cid, li.dataset.id, { lie: true }); return; }
     if (ev.target.closest('#clsAutres')) { lireCls(); cls.st.autres = !cls.st.autres; renderClasser(); return; }
     if (ev.target.closest('[data-a="go"]')) appliquerClasser();
-    if (ev.target.closest('[data-a="passer"]') && tri) { tri.i++; triSuivant(); return; }
     if (ev.target.closest('[data-a="equilibre"]')) { lireCls(); ouvrirEquilibreOp(); }
   });
   $('clsCorps').addEventListener('input', ev => {
@@ -1261,69 +1272,211 @@
     if (st.autres && !st.mot.trim()) { toast('Saisissez un mot du libellé.', true); return; }
     const L = st.autres ? concerneesCls() : [o];
     const snap = KC.appliquer(S, o, { cat: st.cat, sub: st.sub || st.cat, mot: st.autres ? st.mot : null, compte: st.autres && st.compte ? cls.cid : null, sens: st.autres ? st.sens : '' });
-    const vuAvant = KC.vue(S, o) ? null : KC.marquer(S, [o], true);       // comme l'ancienne version : classée = vue
-    const enTri = cls.tri && tri;
-    if (!enTri) fermerVolet();
-    changed('classement');
-    if (enTri) { tri.i++; setTimeout(triSuivant, 0); }
     // 2.4.0 : confirmation d'après le résultat réel (avant : « classée » affiché même si la catégorie n'avait pas changé)
+    CTX = null; BCTX = null;
     const R = KC.restees(ctx(), L, st.cat), n = L.length - R.length, cat = '« ' + st.cat + ' »';
     const ici = R.find(x => x.o === o);
+    // 2.6.0 : depuis une carte de « Trier », un classement réussi passe à la suivante ; sans effet, la carte reste, inchangée
+    const enTri = cls.tri, k = cleOp(o), session = tri;
+    cls.tri = null;
+    if (enTri && tri) {
+      tri.retenue = false;
+      if (ici) {                                                   // « vue » posée par le classement ou par « C'est bon » : retirée
+        if (snap.vue === undefined) delete o.vue; else o.vue = snap.vue;
+        if (enTri.vuAvant) KC.annulerVues(enTri.vuAvant);
+        tri.tete = k;
+      }
+      else { tri.faites.add(k); tri.tete = null; tri.passees = tri.passees.filter(x => x !== k).concat(k); }
+    }
+    fermerVolet();
+    changed('classement');
     let msg;
-    if (ici) msg = ici.src === 'reglement' ? 'Ce prélèvement règle un achat détaillé ailleurs (carte ou portefeuille) : il reste interne. Classez l\'achat lié, visible dans le détail de l\'opération.'
+    if (ici && enTri && ici.src === 'reglement') msg = 'Rien de changé : ce prélèvement règle un achat détaillé ailleurs. Classez l\'achat lié.';
+    else if (ici) msg = ici.src === 'reglement' ? 'Ce prélèvement règle un achat détaillé ailleurs (carte ou portefeuille) : il reste interne. Classez l\'achat lié, visible dans le détail de l\'opération.'
       : 'La catégorie n\'a pas changé : l\'opération reste en « ' + ici.cat + ' ».';
     else if (!st.autres) msg = 'Opération classée en ' + cat + '.';
     else msg = n + ' opération' + (n > 1 ? 's classées' : ' classée') + ' en ' + cat + (R.length ? ' ; ' + R.length + ' reste' + (R.length > 1 ? 'nt' : '') + ' ailleurs (règle plus précise ou règlement détaillé).' : '.');
     log(ici ? 'err' : 'info', st.autres ? 'Règle de classement créée (' + n + ' opération(s) classée(s), ' + R.length + ' restée(s) ailleurs).' : ici ? 'Classement sans effet (' + (ici.src || '?') + ').' : 'Opération classée à la main.');
     toastAnnuler(msg, () => {
-      KC.annuler(S, snap); if (vuAvant) KC.annulerVues(vuAvant); log('info', 'Classement annulé.'); changed('classement');
+      KC.annuler(S, snap);
+      if (enTri) { if (enTri.vuAvant) KC.annulerVues(enTri.vuAvant); revenirCarte(k, session); }
+      log('info', 'Classement annulé.'); changed('classement');
     });
   }
-  // ------------------------------------------------------------ « Trier une à une » (0.10.2)
-  // File : opérations à voir du périmètre, puis non classées (3 derniers mois). Non classée : volet « Classer » (catégorie
-  // puis « Classer en … » : 2 appuis) ; à voir déjà classée : « C'est bon, vue ». « Passer » laisse l'opération telle quelle ;
-  // chaque action reste annulable. Fermer le volet arrête le tri.
-  let tri = null, triOp = null;             // { file: [[compte, id]], i }
-  const aTrier = o => !!o && (!KC.vue(S, o) || KC.classer(ctx(), o).nc);
+  // ------------------------------------------------------------ écran « Trier » en cartes (2.6.0)
+  // La file n'est pas figée : elle est relue à chaque affichage et contient exactement les opérations comptées par la
+  // pastille du périmètre (« nc » : les non classées seulement), les plus récentes d'abord. Sont gardés : la carte du
+  // dessus (tete), les cartes passées (« Plus tard », à la fin, dans l'ordre) et les cartes traitées (avancement).
+  // Glisser à droite : c'est bon ; à gauche : changer ; vers le haut : plus tard ; les trois boutons font de même.
+  let tri = null;   // { perim, nc, tete, passees: [clé], faites: Set, retenue, occupe, montree }
+  const cleOp = o => o.compte + '|' + o.id;
+  const opDe = k => { const i = k.indexOf('|'); return trouverOp(k.slice(0, i), k.slice(i + 1)); };
+  const fileTri = (perim, nc) => Vu.filtrer(S, { scope: perim || tri.perim, cat: (perim ? nc : tri.nc) ? '__nc' : '__av' }, ctx());
+  const nouveauTri = (perim, nc) => ({ perim, nc, tete: null, passees: [], faites: new Set(), retenue: false, occupe: false, montree: '' });
+  // mode : 'nc' (« Classer une à une » : non classées seulement), sinon tout ce qui est à vérifier
   function trier(mode, perim) {
     if (!S) return;
-    const cx = ctx(), base = { scope: perim || perimOps };
-    const nv = mode === 'nc' ? [] : Vu.filtrer(S, Object.assign({}, base, { nonVues: true }), cx);
-    const nc = Vu.filtrer(S, Object.assign({}, base, { cat: '__nc' }), cx);
-    const vus = new Set(), file = [];
-    for (const o of nv.concat(nc)) if (!vus.has(o.id)) { vus.add(o.id); file.push([o.compte, o.id]); }
-    if (!file.length) { toast('Rien à trier.'); return; }
-    tri = { file, i: 0 };
-    log('info', 'Tri une à une : ' + file.length + ' opération(s).');
-    triSuivant();
+    if (vue !== 'trier') retourDe.trier = vue === 'operation' ? 'accueil' : vue;
+    tri = nouveauTri(['perso', 'commun', 'tout'].indexOf(perim) >= 0 ? perim : 'tout', mode === 'nc');
+    log('info', 'Tri en cartes : ' + fileTri().length + ' opération(s).');
+    fermerVolet(true);
+    montrer('trier', { rendre: false, haut: true });
+    renderTri();
+    chrome();
   }
-  function triSuivant() {
-    while (tri && tri.i < tri.file.length && !aTrier(trouverOp(tri.file[tri.i][0], tri.file[tri.i][1]))) tri.i++;
-    if (!tri) return;
-    if (tri.i >= tri.file.length) { tri = null; fermerVolet(); toast('✓ Tri terminé.'); return; }
-    const [cid, id] = tri.file[tri.i], o = trouverOp(cid, id);
-    const n = ' (' + (tri.i + 1) + ' sur ' + tri.file.length + ')';
-    if (KC.classer(ctx(), o).nc) ouvrirClasser(cid, id, false, { tri: true, titre: 'Classer' + n });
-    else { triOp = [cid, id]; ouvrirVolet('secTri', { titre: 'À voir' + n }); }
+  // → [clés] dans l'ordre d'affichage : carte du dessus, puis les non passées, puis les passées
+  function pileTri() {
+    const L = fileTri().map(cleOp), dans = new Set(L);
+    if (tri.tete && !dans.has(tri.tete) && !(tri.retenue && opDe(tri.tete))) { tri.faites.add(tri.tete); tri.tete = null; }
+    tri.passees = tri.passees.filter(k => dans.has(k));
+    const passees = new Set(tri.passees);
+    let P = L.filter(k => !passees.has(k)).concat(tri.passees);
+    if (tri.tete) P = [tri.tete].concat(P.filter(k => k !== tri.tete));
+    tri.tete = P[0] || null;
+    return { P, finies: [...tri.faites].filter(k => !dans.has(k)).length };
   }
-  preparer.secTri = () => {
-    const o = triOp && trouverOp(triOp[0], triOp[1]);
-    $('triCorps').innerHTML = o ? Vu.triVue(S, o, ctx()) : '';
-  };
-  $('triCorps').addEventListener('click', ev => {
-    const b = ev.target.closest('[data-a]');
-    if (!b || !tri || !triOp) return;
-    const [cid, id] = triOp;
-    if (b.dataset.a === 'trivue') {
-      const o = trouverOp(cid, id);
-      const avant = o ? KC.marquer(S, [o], true) : [];
-      save(); M.signaler('vu'); renderHaut();
-      if (vue === 'operations') renderOps(true);
-      toastAnnuler('Opération marquée vue.', () => { KC.annulerVues(avant); changed('vu'); });
-      tri.i++; triSuivant();
-    } else if (b.dataset.a === 'triclasser') ouvrirClasser(cid, id, false, { tri: true, titre: 'Classer (' + (tri.i + 1) + ' sur ' + tri.file.length + ')' });
-    else if (b.dataset.a === 'passer') { tri.i++; triSuivant(); }
+  function renderTri() {
+    if (!S || !tri) return;
+    annulerGeste();
+    avMemo = null;
+    const { P, finies } = pileTri(), k = P[0];
+    $('tri-scope').innerHTML = Vu.perimetre(tri.perim, compteursAV());
+    $('tri-h').hidden = !k; $('tri-b').hidden = !k; $('tri-pile').hidden = !k; $('tri-fin').hidden = !!k;
+    const total = finies + P.length;
+    $('tri-n').textContent = k ? (finies + 1) + ' / ' + total : '';
+    $('tri-h').querySelector('b').style.width = (total ? Math.round(finies / total * 100) : 0) + '%';
+    const passee = !!k && tri.passees.indexOf(k) >= 0;
+    $('tri-note').hidden = !passee;
+    $('tri-note').textContent = !passee ? '' : P.length > 1 ? 'Mise de côté tout à l\'heure' : 'Dernière opération, mise de côté tout à l\'heure';
+    const fin = tri.nc ? 'Tout est classé' : 'Tout est trié';
+    $('tri-fin-t').textContent = fin;
+    let annonce = fin;
+    if (k) {
+      const c = Vu.carteTri(S, opDe(k), ctx());
+      annonce = 'Opération ' + (finies + 1) + ' sur ' + total + (passee ? ', mise de côté' : '') + ' : ' + c.annonce;
+      $('tri-pile').innerHTML = (P.length > 2 ? '<div class="tri-k b2" aria-hidden="true"></div>' : '') + (P.length > 1 ? '<div class="tri-k b1" aria-hidden="true"></div>' : '') +
+        '<div class="tri-k top" role="button" tabindex="0">' +
+        '<span class="tri-st ok" aria-hidden="true">C\'EST BON</span><span class="tri-st ch" aria-hidden="true">CHANGER</span><span class="tri-st pl" aria-hidden="true">PLUS TARD</span>' +
+        c.html + '<span class="sr">, voir le détail</span></div>';
+    } else $('tri-pile').textContent = '';
+    if (tri.montree !== annonce) { tri.montree = annonce; $('tri-live').textContent = annonce; }
+    chrome();
+  }
+  // après « Annuler » : la carte revient en tête (même tri : sinon l'opération reprend seulement sa place par date)
+  function revenirCarte(k, t) {
+    if (!tri || tri !== t) return;
+    tri.tete = k; tri.faites.delete(k); tri.passees = tri.passees.filter(x => x !== k);
+  }
+  const apresVue = () => { save(); M.signaler('vu'); renderHaut(); if (vue === 'trier') renderTri(); else if (vue === 'operations') renderOps(true); };
+  function marquerCarte(k, o) {
+    const avant = KC.marquer(S, [o], true), t = tri;
+    log('info', 'Tri : opération marquée vue.');
+    return { avant, annuler: () => { if (!S) return; KC.annulerVues(avant); revenirCarte(k, t); changed('vu'); } };
+  }
+  // La carte sort (sauf « réduire les animations »), puis l'action ; rien d'autre n'est pris pendant ce temps.
+  function sortirCarte(vers, fn) {
+    const t = tri, el = $('tri-pile').querySelector('.tri-k.top'), reduit = animationsReduites();
+    t.occupe = true;
+    if (el && !reduit) { el.classList.add('anim'); el.style.transform = vers; el.style.opacity = '0'; }
+    setTimeout(() => { t.occupe = false; if (!reduit && S && tri === t) fn(); }, reduit ? 250 : 220);
+    if (reduit) fn();
+  }
+  function agirTri(a) {
+    if (!S || !tri || tri.occupe || vue !== 'trier' || !tri.tete) return;
+    const k = tri.tete, o = opDe(k);
+    if (!o) { renderTri(); return; }
+    if (a === 'plus') {
+      sortirCarte('translate(0,-110%)', () => {
+        tri.passees = tri.passees.filter(x => x !== k).concat(k); tri.tete = null;
+        renderTri();
+      });
+      return;
+    }
+    const rap = !!KC.aRapprocher(ctx(), o), nc = !rap && KC.classer(ctx(), o).nc;
+    if (a === 'ok' && !rap && !nc) {
+      sortirCarte('translate(130%,0) rotate(14deg)', () => {
+        const x = opDe(k);                                         // relue : une synchro a pu remplacer l'opération entre-temps
+        if (!x) { renderTri(); return; }
+        const m = marquerCarte(k, x);
+        if (tri.tete === k) { tri.faites.add(k); tri.tete = null; }
+        apresVue();
+        toastAnnuler('Opération marquée vue.', m.annuler);
+      });
+      return;
+    }
+    if (a === 'ch') { ouvrirClasser(o.compte, o.id, false, { tri: {} }); return; }
+    // « C'est bon » sur une opération non classée ou à rapprocher : vue, et la suite se fait dans Classer ou dans le détail
+    let m = null;
+    if (!KC.vue(S, o)) {
+      m = marquerCarte(k, o);
+      tri.retenue = !rap;
+      apresVue();
+    }
+    if (rap) ouvrirOp(o.compte, o.id); else ouvrirClasser(o.compte, o.id, false, { tri: { vuAvant: m && m.avant } });
+    if (m) toastAnnuler('Opération marquée vue.', m.annuler);
+  }
+  const ouvrirCarte = () => { const o = tri && !tri.occupe && tri.tete && opDe(tri.tete); if (o) ouvrirOp(o.compte, o.id); };
+  $('view-trier').addEventListener('click', ev => {
+    if (!S || !tri) return;
+    const b = ev.target.closest('[data-t]');
+    if (b) { if (b.dataset.t === 'fin') montrer('accueil', { force: true, haut: true }); else agirTri(b.dataset.t); return; }
+    // un appui sur une pastille : toute la file de ce périmètre
+    const p = ev.target.closest('[data-perimetre]');
+    if (p) {
+      if ((p.dataset.perimetre !== tri.perim || tri.nc) && !tri.occupe) { tri = nouveauTri(p.dataset.perimetre, false); renderTri(); $('tri-scope').querySelector('[aria-pressed="true"]').focus({ preventScroll: true }); }
+      return;
+    }
+    if (ev.target.closest('.tri-k.top') && Date.now() - finGlisse > 400) ouvrirCarte();
   });
+  $('tri-pile').addEventListener('keydown', ev => {
+    if ((ev.key !== 'Enter' && ev.key !== ' ') || !ev.target.closest('.tri-k.top')) return;
+    ev.preventDefault();
+    ouvrirCarte();
+  });
+  // Gestes (événements de pointeur). Un geste parti à moins de 24 px d'un bord est ignoré (retour d'Android) ; vers le
+  // bas, la page défile (touch-action) ; annulé par le système ou par un second doigt, la carte revient.
+  const BORD = 24, SEUIL = 90;
+  let geste = null, finGlisse = 0;
+  function annulerGeste() {
+    const G = geste;
+    geste = null;
+    if (!G || G.bord) return;
+    G.el.classList.remove('glisse'); G.el.style.transform = '';
+    G.el.querySelectorAll('.tri-st').forEach(s => { s.style.opacity = ''; });
+  }
+  const sensGeste = (dx, dy) => Math.abs(dx) >= Math.abs(dy) ? (dx >= SEUIL ? 'ok' : dx <= -SEUIL ? 'ch' : '') : dy <= -SEUIL ? 'plus' : '';
+  $('tri-pile').addEventListener('pointerdown', ev => {
+    const el = ev.target.closest('.tri-k.top');
+    if (!el || !ev.isPrimary || ev.button > 0 || !tri || tri.occupe) return;
+    annulerGeste();
+    geste = { el, id: ev.pointerId, x: ev.clientX, y: ev.clientY, bord: ev.clientX < BORD || ev.clientX > window.innerWidth - BORD, bouge: false, sens: '' };
+    if (!geste.bord) { try { el.setPointerCapture(ev.pointerId); } catch (e) { /* pointeur déjà relâché */ } }
+  });
+  document.addEventListener('pointerdown', ev => { if (geste && ev.pointerId !== geste.id) { finGlisse = Date.now(); annulerGeste(); } }, true);
+  $('tri-pile').addEventListener('pointermove', ev => {
+    const G = geste;
+    if (!G || ev.pointerId !== G.id) return;
+    const dx = ev.clientX - G.x, dy = ev.clientY - G.y;
+    if (Math.abs(dx) > 10 || Math.abs(dy) > 10) G.bouge = true;
+    if (G.bord || !G.bouge) return;
+    const sens = sensGeste(dx, dy);
+    if (sens && sens !== G.sens) vibrer();
+    G.sens = sens;
+    G.el.classList.add('glisse');
+    const h = Math.abs(dx) >= Math.abs(dy);
+    if (!animationsReduites()) G.el.style.transform = 'translate(' + dx + 'px,' + Math.min(0, dy) + 'px) rotate(' + dx / 18 + 'deg)';
+    const op = (c, v) => { G.el.querySelector('.tri-st.' + c).style.opacity = String(Math.max(0, Math.min(1, v / SEUIL))); };
+    op('ok', h ? dx : 0); op('ch', h ? -dx : 0); op('pl', h ? 0 : -dy);
+  });
+  $('tri-pile').addEventListener('pointerup', ev => {
+    const G = geste;
+    if (!G || ev.pointerId !== G.id) return;
+    const sens = G.bord ? '' : sensGeste(ev.clientX - G.x, ev.clientY - G.y);
+    if (G.bouge) finGlisse = Date.now();
+    annulerGeste();
+    if (sens) agirTri(sens);
+  });
+  $('tri-pile').addEventListener('pointercancel', ev => { if (geste && ev.pointerId === geste.id) { finGlisse = Date.now(); annulerGeste(); } });
 
   // « Ajouter à l'équilibre » : une dépense perso payée pour le logement commun (formulaire dans le même volet).
   function ouvrirEquilibreOp() {
@@ -1446,7 +1599,7 @@
     const ptr = $('app-ptr');
     let y0 = null, d = 0;
     addEventListener('touchstart', e => {
-      if (!S || !$('volet').hidden || window.scrollY > 0 || e.touches.length > 1 || e.target.closest('.bal-row,.app-chips,#tx div.txr,.screen')) { y0 = null; return; }
+      if (!S || !$('volet').hidden || window.scrollY > 0 || e.touches.length > 1 || e.target.closest('.bal-row,.app-chips,#tx div.txr,.tri-p,.screen')) { y0 = null; return; }
       y0 = e.touches[0].clientY; d = 0;
     }, { passive: true });
     addEventListener('touchmove', e => {
@@ -1846,12 +1999,12 @@
     // 0.10.9 : le verrouillage quitte le mode démo (captures d'écran de nouveau interdites)
     if (AF.demoActif && AF.demoActif()) AF.arreterDemo({ sansRendu: true });
     S = null; hooks = {}; bankList = []; handled = {}; opsListe = []; opsFin = 0; CTX = null; BCTX = null; cls = null; opCourante = null;
-    filtre.cat = ''; filtre.nonVues = false; filtre.compte = ''; tri = null; triOp = null; retourDe = {};
+    filtre.cat = ''; filtre.nonVues = false; filtre.compte = ''; tri = null; annulerGeste(); retourDe = {};
     fermerVolet(true);
     cacherToast();
     ['view-accueil', 'ravCorps', 'app-hero', 'bal-panel', 'app-seen', 'av-zone', 'tx', 'tx-suite', 'app-chips', 'cyc-nav', 'sv-bar', 'sv-eq', 'appart-corps', 'cm-tres', 'actions', 'rav-m', 'cm-plan', 'budget-main', 'tend-panel', 'ctr-zone',
       'view-impots', 'view-epargne', 'imp-panel', 'sauvState', 'plusCorps', 'connexions', 'banks', 'appInfo', 'keyState', 'log', 'listeComptes', 'formCompte',
-      'repriseApercu', 'repriseEtat', 'reglBudgetCorps', 'importerCorps', 'reglagesCorps', 'reglThemeCorps', 'reglAvanceCorps', 'syncDetail', 'opDetail', 'clsCorps', 'classementCorps', 'iconeCorps', 'posteCorps', 'ajoutCorps', 'virementsCorps', 'obsCorps', 'controleCorps', 'extrasCorps', 'claudeCorps', 'diagAffCorps']
+      'repriseApercu', 'repriseEtat', 'reglBudgetCorps', 'importerCorps', 'reglagesCorps', 'reglThemeCorps', 'reglAvanceCorps', 'syncDetail', 'opDetail', 'clsCorps', 'classementCorps', 'iconeCorps', 'posteCorps', 'ajoutCorps', 'virementsCorps', 'obsCorps', 'controleCorps', 'extrasCorps', 'claudeCorps', 'diagAffCorps', 'tri-scope', 'tri-pile', 'tri-n', 'tri-note', 'tri-live']
       .forEach(id => { const e = $(id); if (e) e.textContent = ''; });
     $('tb-badge').hidden = true;
     ['appId', 'pemText', 'redirectUrl', 'pemFile', 'bankSearch', 'q'].forEach(id => { $(id).value = ''; });

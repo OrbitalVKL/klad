@@ -342,26 +342,30 @@ test('parcours : premier lancement, banque, synchro, reprise, accueil, opératio
     }
     assert.equal(await page.evaluate(() => localStorage.getItem('klad.opsPerimetre')), '"tout"');
     assert.equal(await page.locator('#ops-scope [data-perimetre="tout"]').getAttribute('aria-pressed'), 'true');
-    // « Trier une à une » : à voir puis non classées ; non classée → Classer (catégorie, « Classer en … ») ; à voir → « C'est bon, vue »
-    await page.evaluate(() => window.KladApp.trier('nv', 'tout'));
-    const voletOuvert = () => page.evaluate(() => !document.getElementById('volet').hidden);
-    assert.ok(await voletOuvert());
-    assert.match(await page.locator('#voletTitre').innerText(), /\(1 sur \d+\)/);
-    let appuis = 0, etapes = 0;
-    while ((await voletOuvert()) && etapes++ < 12) {
-      const enClasser = await page.evaluate(() => !!document.querySelector('#voletCorps #clsCorps [data-a="go"]'));
-      const appui = sel => page.evaluate(q => document.querySelector(q).click(), sel);
-      if (enClasser) {
-        if (etapes === 2) { await appui('#clsCorps [data-a="passer"]'); continue; }       // Passer laisse l'opération telle quelle
-        await appui('#clsCorps [data-cat]:not([aria-checked="true"])');
-        await appui('#clsCorps [data-a="go"]');
+    // 2.6.0 : écran « Trier » en cartes (tout ce qui est à vérifier) : non classée → « C'est bon » (vue), Classer
+    // (catégorie, « Classer en … ») ; sinon « C'est bon » ; « Plus tard » laisse l'opération telle quelle
+    await page.evaluate(() => window.KladApp.trier('av', 'tout'));
+    assert.equal(await page.locator('#ah-title').innerText(), 'Trier');
+    assert.match(await page.locator('#tri-n').innerText(), /^1 \/ \d+$/);
+    let appuis = 0, etapes = 0, passees = 0;
+    const fini = () => page.evaluate(() => !document.getElementById('tri-fin').hidden);
+    while (!(await fini()) && etapes++ < 12) {
+      if (etapes === 2) { await page.locator('#tri-b [data-t="plus"]').click(); passees++; await page.waitForTimeout(350); continue; }
+      await page.locator('#tri-b [data-t="ok"]').click();
+      appuis++;
+      await page.waitForTimeout(350);
+      if (await page.evaluate(() => !document.getElementById('volet').hidden)) {
+        await page.locator('#clsCorps [data-cat]:not([aria-checked="true"])').first().click();
+        await page.locator('#clsCorps [data-a="go"]').click();
         appuis += 2;
-      } else { await appui('#triCorps [data-a="trivue"]'); appuis += 1; }
-      await page.waitForTimeout(80);
+        await page.waitForTimeout(350);
+      }
     }
-    assert.ok(appuis >= 2, 'au moins une opération triée');
-    assert.match(await page.locator('#toast').innerText(), /Tri terminé|Annuler/);
+    assert.ok(appuis >= 2 && passees === 1, 'au moins une opération triée');
+    assert.ok(await fini(), 'file terminée, carte passée comprise');
+    assert.match(await page.locator('#tri-fin').innerText(), /Tout est trié/);
     assert.equal(await page.evaluate(() => window.KladClasse.attention(window.KladApp.ctx(), Date.now()).unseen), 0);
+    await page.locator('#app-tb [data-tab="operations"]').click();
     await page.locator('#ops-scope [data-perimetre="perso"]').click();
 
     await page.locator('#app-tb [data-tab="plus"]').click();
