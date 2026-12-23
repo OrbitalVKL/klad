@@ -167,20 +167,32 @@
     const cur = B.auj.slice(0, 7), dNow = +B.auj.slice(8, 10), end = shift(cur, 12), ev = [], due = [];
     const ctrMontant = key => { const cs = (B.D.contrats || []).filter(c => c.sc === 'commun' && c.poste === key && (+c.per || 1) === 1); return cs.length ? cs.reduce((t, c) => t + c.montant, 0) : null; };
     const TXE = impots(B);
+    // 2.7.0 : échéances ponctuelles enregistrées (sans elles, rien ne change) : pas de double compte avec la ligne
+    // « Taxe foncière » du budget ni avec le solde étalé de la même année
+    const P = g.KladPonctuelles && g.KladPonctuelles.liste(B.S).length ? g.KladPonctuelles : null;
     for (const a of lignesCommun(B)) {
       if (!a.on || !(a.amt > 0)) continue;
       if (a.key === 'f|Impôts' && TXE.length) continue;
       const l = KB().dernierDebitPoste(B, a.key), lm = l ? l.pd.slice(0, 7) : null, day = l ? Math.min(28, +l.pd.slice(8, 10)) : 5;
       if (a.per === 1) {
         const amt = ctrMontant(a.key); const v = amt != null ? amt : a.amt;
-        for (let k = 0; k < 12; k++) { const m = shift(cur, k); if (k === 0 && lm === cur) continue; ev.push({ m, d: k === 0 ? Math.max(day, dNow) : day, v: -v, lab: a.label, key: a.key }); }
+        for (let k = 0; k < 12; k++) { const m = shift(cur, k); if (k === 0 && lm === cur) continue; if (P && P.ligneRemplacee(B, a, m)) continue; ev.push({ m, d: k === 0 ? Math.max(day, dNow) : day, v: -v, lab: a.label, key: a.key }); }
       } else {
         const per = a.per, ech = a.ech || a.amt * per;
         const next = KB().moisProchaineEcheance(B, a.key, per, ech);
-        for (let m = next; m < end; m = shift(m, per)) { const late = m < cur; ev.push({ m: late ? cur : m, d: late ? dNow : 5, v: -ech, lab: a.label, per: true, key: a.key }); due.push({ m, lab: a.label, v: ech, late }); }
+        for (let m = next; m < end; m = shift(m, per)) { if (P && P.ligneRemplacee(B, a, m)) continue; const late = m < cur; ev.push({ m: late ? cur : m, d: late ? dNow : 5, v: -ech, lab: a.label, per: true, key: a.key }); due.push({ m, lab: a.label, v: ech, late }); }
       }
     }
-    for (const e of TXE) ev.push(Object.assign({}, e, { d: e.m === cur ? Math.max(e.d, dNow) : e.d, key: 'f|Impôts' }));
+    for (const e of TXE) if (!(P && P.soldeRemplace(B, e))) ev.push(Object.assign({}, e, { d: e.m === cur ? Math.max(e.d, dNow) : e.d, key: 'f|Impôts' }));
+    // chaque date non payée d'une échéance du commun ; passée sans paiement retrouvé : comptée aujourd'hui
+    const auDela = [];
+    for (const { e, d, n } of P ? P.dues(B, 'commun') : []) {
+      const late = d.date < B.auj, m = late ? cur : d.date.slice(0, 7);
+      const x = { m, d: late ? dNow : +d.date.slice(8, 10), v: -d.montant, lab: P.nom(e), ponct: e.id, type: e.type, rang: d.i + 1, sur: n, date: d.date, etat: e.etat, pg: P.partMoi(B, e), key: 'ponct|' + e.id };
+      if (m >= end) { auDela.push(x); continue; }
+      ev.push(x);
+      due.push({ m: late ? d.date.slice(0, 7) : m, lab: P.nom(e), v: d.montant, late, ponct: true });
+    }
     for (const v of B.D.virements || []) {
       const amt = +v.montant || 0;
       if (!amt) continue;
@@ -202,7 +214,10 @@
     let last = bal.v;
     for (let m = cur; m < end; m = shift(m, 1)) { const mo = months[m] || { m, in: 0, out: 0, end: last, low: last }; if (mo.low === Infinity) mo.low = mo.end; last = mo.end; ML.push(mo); }
     due.sort((x, y) => x.m < y.m ? -1 : 1);
-    return (B.memo.cash = { start: bal.v, min, minAt, negAt, negV, months: ML, due, ev });
+    const C = { start: bal.v, min, minAt, negAt, negV, months: ML, due, ev };
+    if (P) C.auj = B.auj;
+    if (auDela.length) C.auDela = auDela;
+    return (B.memo.cash = C);
   }
 
   // ------------------------------------------------------------ d'où vient le solde
@@ -309,6 +324,8 @@
   // ------------------------------------------------------------ fin de mois estimée, marge réelle
   // Fin de mois : solde − prélèvements mensuels des contrats pas encore passés ce mois − impôts du mois
   //               + virements attendus pas encore reçus − provisions en cours (charges non mensuelles).
+  // 2.7.0 : + dates non payées des grosses échéances du commun jusqu'à la fin du mois (retards compris), à la place de ce
+  // qu'elles remplacent (solde étalé ; la provision de la ligne remplacée est retirée par reserveCommun).
   function finDeMois(B) {
     if ('fdm' in B.memo) return B.memo.fdm;
     const bal = KB().soldes(B, ['commun']);
@@ -320,7 +337,9 @@
       const d = KB().dernierDebit(B, c);
       if (!d || KB().dateCompte(d).slice(0, 7) !== m) { due += c.montant; aVenir.push(c.label); }
     }
-    for (const e of impots(B)) if (e.m === m) { due += -e.v; aVenir.push(e.lab); }
+    const P = g.KladPonctuelles && g.KladPonctuelles.liste(B.S).length ? g.KladPonctuelles : null;
+    for (const e of impots(B)) if (e.m === m && !(P && P.soldeRemplace(B, e))) { due += -e.v; aVenir.push(e.lab); }
+    for (const { e, d } of P ? P.duesDuMois(B) : []) { due += d.montant; if (aVenir.indexOf(P.nom(e)) < 0) aVenir.push(P.nom(e)); }
     // 1.1.2 : un virement en route (parti, pas encore arrivé) compte une fois, à part des virements attendus
     let route = 0;
     for (const v of B.D.virements || []) { if (virementVu(B, v, m)) continue; const r = routeDe(B, v, m); if (r) route += r.montant; else inc += +v.montant || 0; }
@@ -338,7 +357,15 @@
     const bal = KB().soldes(B, ['commun']);
     if (!bal) return null;
     const s = KB().suivi(B, 'commun', null);
-    const fixes = s.T.fixe.left, variable = s.T.courante.left + s.T.optionnelle.left, m = B.auj.slice(0, 7);
+    let fixes = s.T.fixe.left;
+    // 2.7.0 : grosses échéances du mois ; le solde étalé qu'elles remplacent sort du reste du poste « Impôts »
+    const P = g.KladPonctuelles && g.KladPonctuelles.liste(B.S).length ? g.KladPonctuelles : null;
+    if (P) {
+      const etale = impots(B).filter(e => e.m === B.auj.slice(0, 7) && P.soldeRemplace(B, e)).reduce((t, e) => t - e.v, 0);
+      const poste = s.sections.fixe.lignes.filter(a => a.key === 'f|Impôts').reduce((t, a) => t + Math.max(0, a.left), 0);
+      fixes += P.duesDuMois(B).reduce((t, x) => t + x.d.montant, 0) - Math.min(etale, poste);
+    }
+    const variable = s.T.courante.left + s.T.optionnelle.left, m = B.auj.slice(0, 7);
     let inc = 0, route = 0;
     for (const v of B.D.virements || []) { if (virementVu(B, v, m)) continue; const r = routeDe(B, v, m); if (r) route += r.montant; else inc += +v.montant || 0; }
     const marge = bal.v - fixes - variable;
@@ -460,7 +487,9 @@
     let avMoi = 0, avAutre = 0, autMoi = 0, autAutre = 0;
     OPS.forEach(([d, l, a, k], i) => {
       const x = LI.get(i);
-      if (x && ((x.aff && x.aff.k === 'impots') || (x.env && x.env.k === 'impots'))) { hors.push({ date: d, label: l, montant: a, mention: x.aff ? texteAff(B, x.aff) : 'payé par l\'enveloppe ' + x.env.nom }); skip.add(i); mentions.set(i, 'hors équilibre · ' + hors[hors.length - 1].mention); return; }
+      // 2.7.0 : une enveloppe d'échéance « solde d'impôt » se traite comme l'enveloppe Impôts (hors équilibre)
+      const impot = y => !!y && (y.k === 'impots' || (y.k === 'echeance' && (y.type || (echeanceDe(B, y.ech || String(y.cle || '').slice(9)) || {}).type) === 'impot'));
+      if (x && (impot(x.aff) || impot(x.env))) { hors.push({ date: d, label: l, montant: a, mention: x.aff ? texteAff(B, x.aff) : 'payé par l\'enveloppe ' + x.env.nom }); skip.add(i); mentions.set(i, 'hors équilibre · ' + hors[hors.length - 1].mention); return; }
       // 1.3.3 : « Autre » avec un effet choisi : hors équilibre, ou compté en faveur de l'un (en entier ou pour moitié)
       if (x && x.aff && x.aff.k === 'autre' && x.aff.eq) {
         const t = texteAff(B, x.aff);
@@ -586,7 +615,11 @@
   // reçoivent une affectation (o.commun.aff, confirmée par le propriétaire) : impots (enveloppe « Impôts <année> »),
   // reserve, avance (pour : 'renflouement' ou clé d'un poste du commun, alors enveloppe), remb, autre (txt).
   // Corrections à la main sur l'opération (o.commun) : statut ('prevu' | 'imprevu'), lien (clé d'enveloppe | 'aucun').
-  const AFFECTATIONS = { impots: 'Impôts', reserve: 'Réserve', avance: 'Avance au commun', remb: 'Remboursement', autre: 'Autre' };
+  const AFFECTATIONS = { impots: 'Impôts', reserve: 'Réserve', avance: 'Avance au commun', remb: 'Remboursement', autre: 'Autre', echeance: 'Échéance' };
+  // 2.7.0 : échéance ponctuelle visée par une affectation (supprimée : l'enveloppe reste, sous un nom neutre) ; nom
+  // générique (type et année), jamais le libellé libre
+  const echeanceDe = (B, id) => (g.KladPonctuelles ? g.KladPonctuelles.trouver(B.S, id) : null);
+  const nomEcheance = (B, id) => { const e = echeanceDe(B, id); return e ? 'Échéance ' + g.KladPonctuelles.generique(e) + ' ' + e.an : 'Échéance'; };
   const STATUTS = { prevu: 'prévu', ecart: 'prévu, écart', imprevu: 'imprévu' };
   const etatOp = o => (o && isObj(o.commun)) ? o.commun : null;
   const affDe = o => { const c = etatOp(o); return c && isObj(c.aff) && AFFECTATIONS[c.aff.k] ? c.aff : null; };
@@ -603,7 +636,7 @@
   const avantSuivi = (B, r) => r.date < debutAv(B);
   function affEff(B, r) {
     const a = affDe(r.o);
-    return a && (a.k === 'impots' || !avantSuivi(B, r)) ? a : null;
+    return a && (a.k === 'impots' || a.k === 'echeance' || !avantSuivi(B, r)) ? a : null;
   }
   // Crédits de l'équilibre classés « déblocage de prêt » (même date, même montant) : jamais des virements ponctuels.
   function deblocages(B) {
@@ -633,8 +666,8 @@
     if (cle && lignesCommun(B).some(a => a.key === cle)) return { k: 'avance', pour: cle, qui: dejaRecu(B, r) };
     return { k: 'avance', pour: 'renflouement', qui: dejaRecu(B, r) };
   }
-  const nomEnveloppe = (B, a) => a.k === 'impots' ? 'Impôts ' + (a.an || '') : a.k === 'avance' && a.pour && a.pour !== 'renflouement' ? 'Avance pour ' + (posteLabel(B, a.pour) || a.pour) : null;
-  const cleEnveloppe = a => a.k === 'impots' ? 'impots|' + (a.an || '') : a.k === 'avance' && a.pour && a.pour !== 'renflouement' ? 'avance|' + a.pour : null;
+  const nomEnveloppe = (B, a) => a.k === 'echeance' ? nomEcheance(B, a.ech) : a.k === 'impots' ? 'Impôts ' + (a.an || '') : a.k === 'avance' && a.pour && a.pour !== 'renflouement' ? 'Avance pour ' + (posteLabel(B, a.pour) || a.pour) : null;
+  const cleEnveloppe = a => a.k === 'echeance' ? (a.ech ? 'echeance|' + a.ech : null) : a.k === 'impots' ? 'impots|' + (a.an || '') : a.k === 'avance' && a.pour && a.pour !== 'renflouement' ? 'avance|' + a.pour : null;
   function posteLabel(B, key) { const a = lignesCommun(B).find(x => x.key === key); return a ? a.label : (/^[fcm]\|/.test(key) ? key.slice(2) : null); }
   // 1.3.3 : « Autre » avec son effet dans l'équilibre (a.eq) : 'hors', 'moi-tout', 'moi-moitie', 'autre-tout',
   // 'autre-moitie' ; absent : classement d'origine du mouvement.
@@ -659,6 +692,7 @@
   function texteAff(B, a) {
     if (!a) return '';
     if (a.k === 'impots') return 'Impôts ' + (a.an || '');
+    if (a.k === 'echeance') return nomEcheance(B, a.ech);
     if (a.k === 'avance') return 'Avance au commun' + (a.pour && a.pour !== 'renflouement' ? ' pour ' + (posteLabel(B, a.pour) || a.pour) : ' (renflouement)');
     if (a.k === 'autre') return 'Autre' + (a.txt ? ' : ' + a.txt : '') + (a.eq ? ' · ' + texteEqAutre(B, a.eq) : '');
     return AFFECTATIONS[a.k] + (a.txt ? ' (' + a.txt + ')' : '');
@@ -690,6 +724,8 @@
       const a = { k: aff.k };
       if (aff.k === 'impots') a.an = /^20\d\d$/.test(String(aff.an)) ? String(aff.an) : String(new Date().getFullYear() - 1);
       if (aff.k === 'avance') { a.pour = aff.pour || 'renflouement'; if (aff.qui === 'moi' || aff.qui === 'autre') a.qui = aff.qui; if (aff.pg != null && isFinite(+aff.pg)) a.pg = Math.min(100, Math.max(0, +aff.pg)); }
+      // le type est gardé : l'équilibre ne change pas si l'échéance est supprimée ou change de type
+      if (aff.k === 'echeance') { a.ech = String(aff.ech || '').slice(0, 24); if (typeof aff.type === 'string' && /^[a-z]{1,10}$/.test(aff.type)) a.type = aff.type; }
       if (aff.txt) a.txt = String(aff.txt).slice(0, 60);
       if (aff.k === 'autre' && EQ_AUTRE.indexOf(aff.eq) >= 0) a.eq = aff.eq;
       c.aff = a;
@@ -721,17 +757,28 @@
       const cle = cleEnveloppe(x.aff);
       if (!cle) continue;
       const e = E.get(cle) || { cle, nom: nomEnveloppe(B, x.aff), k: x.aff.k, an: x.aff.an || null, pour: x.aff.pour || null, date: x.r.date, montant: 0, credits: [], paiements: [], utilise: 0 };
+      if (x.aff.k === 'echeance' && x.aff.type) e.type = x.aff.type;
       e.montant += x.r.m; e.credits.push(x.r); if (x.r.date < e.date) e.date = x.r.date;
       E.set(cle, e);
     }
     const liste = [...E.values()].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
     const parOp = new Map();
     const deb = opsCommun(B).filter(r => r.m < 0).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
-    const payer = (e, r) => { const part = Math.min(-r.m, e.montant - e.utilise); if (part <= 0.5) return false; e.utilise += part; e.paiements.push({ r, part }); parOp.set(r.id, e.cle); return true; };
+    // → part payée par l'enveloppe (deja : part du même paiement déjà prise par une autre ; parOp garde la première)
+    const payer = (e, r, deja) => { const part = Math.min(-r.m - (deja || 0), e.montant - e.utilise); if (part <= 0.5) return 0; e.utilise += part; e.paiements.push({ r, part }); if (!parOp.has(r.id)) parOp.set(r.id, e.cle); return part; };
+    // 2.7.0 : le paiement reconnu d'une échéance sort de son enveloppe, puis, pour un solde d'impôt, le reste de « Impôts »
+    const PE = g.KladPonctuelles && g.KladPonctuelles.liste(B.S).length ? g.KladPonctuelles.paiements(B) : null;
     for (const r of deb) {
       const c = etatOp(r.o), lien = c && c.lien;
       if (lien === 'aucun') continue;
       if (lien) { const e = E.get(lien); if (e) payer(e, r); continue; }
+      const p = PE && PE.get(r.cid + '|' + r.id);
+      if (p) {
+        const e = E.get('echeance|' + p.e.id), pris = e ? payer(e, r) : 0;
+        const i = p.e.type === 'impot' && -r.m - pris > 0.5 ? E.get('impots|' + (+p.e.an - 1)) : null;
+        const suite = i && r.date >= i.date ? payer(i, r, pris) : 0;
+        if (pris || suite) continue;
+      }
       const imp = I.motif && I.motif.test(r.label) && !(I.source && I.source.test(r.label));
       const an = (fold(r.label).match(/\b(20\d\d)\b/) || [])[1];
       const k = KB().cleDe(B, r);
@@ -770,6 +817,7 @@
     const lignes = lignesCommun(B), ctDe = r => { const c = KB().contratDe(B, 'commun', r.label); return c ? { c } : null; };
     const parContrat = new Map();
     for (const r of opsCommun(B)) { if (r.m >= 0) continue; const x = ctDe(r); if (x) (parContrat.get(x.c) || parContrat.set(x.c, []).get(x.c)).push(r); }
+    const PE = g.KladPonctuelles && g.KladPonctuelles.liste(B.S).length ? g.KladPonctuelles.paiements(B) : null;
     const montant = (r, attendu, quoi) => Math.abs(Math.abs(r.m) - attendu) > tolC(B, attendu) ? quoi + ' : ' + eur0(Math.abs(r.m)) + ' au lieu de ' + eur0(attendu) : null;
     const nom = q => q === 'moi' ? R.moi : R.autre;
     for (const r of opsCommun(B)) {
@@ -797,13 +845,19 @@
         const pay = Object.values(A).map(x => ({ x, p: x.pays.find(p => p.d === r.date && Math.abs(p.a + r.m) < 1) }))
           .map(y => Object.assign(y, { it: y.p ? y.x.items.filter(i => i.pay.indexOf(r.date) >= 0) : [] })).find(y => y.it.length);
         const ct = ctDe(r), fin = B.np && B.np.get(r.id);
+        const pe = PE && PE.get(r.cid + '|' + r.id);
         if (fin) {
           // 1.3.4 : prélevé après la fin du contrat : imprévu
           s = { statut: 'imprevu', quoi: 'prélevé après la fin du contrat ' + fin.label + ' (fin le ' + jj(fin.fin) + ')', ecart: null, sorte: 'apresfin' };
         } else if (env) {
-          const part = env.paiements.find(p => p.r === r).part;
-          s = { statut: 'prevu', quoi: 'payé par l\'enveloppe ' + env.nom, ecart: part < -r.m - 0.5 ? eur0(-r.m - part) + ' payés hors enveloppe (enveloppe épuisée)' : null, sorte: 'enveloppe' };
+          const P = EN.liste.filter(e => e.paiements.some(p => p.r === r));
+          const part = P.reduce((t, e) => t + e.paiements.filter(p => p.r === r).reduce((v, p) => v + p.part, 0), 0);
+          s = { statut: 'prevu', quoi: (P.length > 1 ? 'payé par les enveloppes ' : 'payé par l\'enveloppe ') + P.map(e => e.nom).join(' et '), ecart: part < -r.m - 0.5 ? eur0(-r.m - part) + ' payés hors enveloppe (enveloppe épuisée)' : null, sorte: 'enveloppe' };
           if (s.ecart) s.statut = 'ecart';
+        } else if (pe) {
+          // 2.7.0 : paiement d'une échéance enregistrée : prévu (écart si le montant s'en éloigne)
+          const att = pe.e.dates[pe.i].montant, e = montant(r, att, 'montant');
+          s = { statut: e ? 'ecart' : 'prevu', quoi: 'grosse échéance · ' + g.KladPonctuelles.generique(pe.e), ecart: e, sorte: 'echeance' };
         } else if (pay) {
           const it = pay.it;
           const e = [];
@@ -857,7 +911,7 @@
     if ('decomp' in B.memo) return B.memo.decomp;
     const bal = KB().soldes(B, ['commun']);
     if (!bal) return (B.memo.decomp = null);
-    const EN = enveloppes(B).liste.filter(e => e.reste > DEMI), RS = KB().reserveCommun(B);
+    const EN = enveloppes(B).liste.filter(e => e.reste > DEMI), RS = KB().reserveCommun(B, true);
     const env = EN.reduce((t, e) => t + e.reste, 0), reserve = B.R.commun.reserveFixe || 0;
     return (B.memo.decomp = { solde: bal.v, reserve, provisions: RS.v, provisionsDet: RS.det, enveloppes: env, enveloppesDet: EN.map(e => ({ nom: e.nom, reste: e.reste })),
       disponible: bal.v - reserve - RS.v - env });
@@ -892,7 +946,7 @@
     for (const e of C.ev || []) {
       const d = e.m + '-' + String(e.d).padStart(2, '0');
       if (e.v >= 0 || d > fin || !e.key) continue;
-      const pg = KB().partDe(B, e.key).pg;
+      const pg = e.ponct ? e.pg : KB().partDe(B, e.key).pg;
       t += -e.v; m += -e.v * pg / 100;
       const x = det[e.key] || (det[e.key] = { label: e.lab, montant: 0, pg });
       x.montant += -e.v;
@@ -1014,7 +1068,7 @@
     return { appels: Object.keys(D.appels || {}).filter(k => isObj(D.appels[k]) && Array.isArray(D.appels[k].items)).length, equipements: (eq.items || []).length };
   }
 
-  g.KladCommun = { EQ_AUTRE, texteEqAutre, origineEq, propositionOp, imprevusMois, ROUTE_JOURS, joursOuvres, ferie, paques, departDe, enRoute, enRouteMois, USAGES, SORTES, usageDe, reglages, virementVu, somme, impots, tresorerie, origine, plan, finDeMois, margeReelle, appels,
+  g.KladCommun = { EQ_AUTRE, texteEqAutre, origineEq, propositionOp, imprevusMois, ROUTE_JOURS, joursOuvres, ouvre, ferie, paques, departDe, enRoute, enRouteMois, USAGES, SORTES, usageDe, reglages, virementVu, somme, impots, tresorerie, origine, plan, finDeMois, margeReelle, appels,
     sorteDe, mouvements, versementsMoyens, serieEquilibre, equipements, equilibre, simuler, basculerEquipement, ajouterEquipement, equipementDeOp, retirerEquipement, annulerEquilibre, risqueDecouvert, resume, importer,
     AFFECTATIONS, STATUTS, virementsVus, proposition, ponctuels, affecter, corriger, restaurer, texteAff, enveloppes, statuts, avances, decomposition,
     enveloppesDetournees, partsEnCause, renflouement, renflouementFait, annulerRenflouement, fiche, planPostes };

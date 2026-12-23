@@ -2452,3 +2452,71 @@ html.etroit .tri-r{width:48px;height:48px}
 html.etroit .tri-b button{gap:2px}
 html.etroit .tri-b button [aria-hidden="true"]:not(svg){display:none}
 @media (max-height:700px){ html.etroit .tri-k .cico{display:none} html.etroit .tri-mt{margin-top:0} }
+
+/* ===== 2.7.0 : grosses échéances ===== */
+.eh-ul{list-style:none;margin:0;padding:0}
+.eh-l{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;width:100%;min-height:48px;padding:12px 0;border-top:1px solid var(--line);text-align:left}
+.eh-l:focus-visible,.eh-add:focus-visible,.eh-btn:focus-visible,.eh-ch button:focus-visible,.eh-seg button:focus-visible,.eh-d:focus-visible,button.eh-op:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.eh-j{flex:0 0 auto;min-width:46px;text-align:center;border-radius:12px;background:var(--surface-2);padding:6px 4px;font-weight:700;font-size:17px;line-height:1.1}
+.eh-j em{display:block;font:650 11px var(--display);color:var(--muted);margin-top:2px;white-space:nowrap}
+.eh-c{flex:1 1 9em;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.eh-t{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px;width:100%;font-size:15px}
+.eh-t b:first-child{min-width:0;overflow-wrap:anywhere}
+.eh-t .num{margin-left:auto;white-space:nowrap}
+.eh-c small{font-size:13px;color:var(--muted);line-height:1.4;overflow-wrap:anywhere}
+.eh-b{display:block;width:100%;height:7px;border-radius:4px;background:var(--surface-2);overflow:hidden;margin-top:4px}
+.eh-b i{display:block;height:100%;background:var(--good)}
+.eh-tot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 10px;background:var(--surface-2);border-radius:14px;padding:12px 14px;font-size:14px}
+.eh-tot>span{min-width:0;overflow-wrap:anywhere}
+.eh-tot small{display:block;font-size:12.5px;color:var(--muted)}
+.eh-tot>b{font-size:19px;margin-left:auto;text-align:right;min-width:0;overflow-wrap:anywhere}
+.eh-add,.eh-btn{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:center;min-height:48px;padding:6px 14px;border:1px solid var(--line);border-radius:12px;font-weight:700;font-size:14.5px;text-align:center;overflow-wrap:anywhere}
+.eh-add{width:100%}
+.eh-prop{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;border:1px dashed var(--line);border-radius:12px;padding:10px 12px;font-size:14px}
+.eh-prop p{margin:0;flex:1 1 160px;min-width:0;overflow-wrap:anywhere}
+.eh-fiche{display:flex;flex-direction:column;gap:14px}
+.eh-bloc{display:flex;flex-direction:column;gap:7px;min-width:0}
+.eh-ch{display:flex;flex-wrap:wrap;gap:7px}
+.eh-ch button{all:unset;box-sizing:border-box;cursor:pointer;min-height:48px;display:flex;align-items:center;padding:4px 14px;border-radius:999px;border:1px solid var(--line);font-size:13.5px;font-weight:600;overflow-wrap:anywhere}
+.eh-ch button[aria-checked="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.eh-mt{display:flex;flex-wrap:wrap;gap:8px}
+.eh-mt .sh-in{flex:1 1 110px;width:auto;min-width:0}
+.eh-mt .eh-seg{flex:1.4 1 170px}
+.eh-seg{display:flex;flex-wrap:wrap;gap:3px;padding:3px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px}
+.eh-seg button{all:unset;box-sizing:border-box;cursor:pointer;flex:1 1 auto;min-height:48px;display:flex;align-items:center;justify-content:center;text-align:center;padding:4px 8px;border-radius:9px;font-weight:600;font-size:13px;color:var(--ink-2);overflow-wrap:anywhere}
+.eh-seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.eh-dates{display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:7px}
+.eh-d{all:unset;box-sizing:border-box;cursor:pointer;min-height:52px;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);padding:6px 2px;text-align:center}
+.eh-d b{font-size:14px}
+.eh-d small{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.eh-d[aria-pressed="true"]{border:2px solid var(--accent)}
+.eh-d.ok{background:var(--good-soft)} .eh-d.ko{background:var(--bad-soft)}
+.eh-d.ok small,.eh-d.ko small{color:var(--ink)}
+.eh-an,.eh-edit label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}
+.eh-edit{display:flex;flex-wrap:wrap;gap:8px}
+.eh-edit label{flex:1 1 130px;min-width:0}
+.eh-s{font-size:13px;color:var(--muted);margin:0;line-height:1.4;overflow-wrap:anywhere}
+.eh-pay{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.eh-pay p{margin:0}
+.eh-bts{display:flex;flex-wrap:wrap;gap:8px}
+.eh-bts .eh-btn{flex:1 1 130px}
+.eh-ops{list-style:none;margin:0;padding:0}
+button.eh-op{all:unset;box-sizing:border-box;cursor:pointer;width:100%;min-height:48px;padding:6px 0;border-top:1px solid var(--line)}
+.eh-op{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;font-size:14px}
+.eh-op>span{min-width:0;flex:1 1 140px;overflow-wrap:anywhere}
+.eh-op small{display:block;font-size:12px;color:var(--muted)}
+.eh-op b{margin-left:auto;white-space:nowrap}
+.eh-suppr{color:var(--bad);border-color:var(--bad)}
+.eh-fiche .chip,.eh-carte .chip{white-space:normal;max-width:100%}
+.eh-retard{font-style:normal;font-weight:700;color:var(--bad);white-space:nowrap}
+.eh-avert{font-size:13px;margin:0;line-height:1.4;padding:10px 12px;border-radius:12px;background:var(--bad-soft);overflow-wrap:anywhere}
+.eh-ch button:disabled,.eh-an select:disabled,.eh-edit input:disabled{opacity:.55;cursor:default}
+.eh-repere{margin:2px 0 0;text-align:right;font-size:12px;font-weight:700;color:var(--bad)}
+.eh-tres{margin-top:12px}
+.eh-tres ul{list-style:none;margin:6px 0;padding:0}
+.eh-tres li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;padding:6px 0;font-size:14px}
+.eh-tres li>span{min-width:0;flex:1 1 160px;overflow-wrap:anywhere}
+.eh-tres li .eh-sous{display:block;color:var(--muted);font-size:12.5px}
+.eh-tres li>b{margin-left:auto;white-space:nowrap}
+.sh-body .eh-fiche label.sh-l,.sh-body .eh-fiche label.eh-an{color:var(--ink)}
+.eh-payees>summary{display:flex;align-items:center;min-height:48px;cursor:pointer;font-weight:600;font-size:14px}

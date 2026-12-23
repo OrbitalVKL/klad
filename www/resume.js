@@ -192,8 +192,9 @@
     if (rv) { month.left_to_live = euros(Math.round(rv.col.reste)); month.left_to_live_basis = rv.base; }
     const comptes = new Map(S.modele.comptes.map(c => [c.libelle, c]));
     const upcoming = KB().echeances(B, 31).slice(0, 10).map(e => ({
-      date: e.date, label: e.sorte === 'carte' && comptes.get(e.label) ? libelle(comptes.get(e.label)) : (libellePoste(S, e.poste || e.label) || 'ECHEANCE'),
-      amount: -euros(e.montant), kind: { contrat: 'contract', recurrent: 'recurring', carte: 'card' }[e.sorte] }));
+      // 2.7.0 : échéance ponctuelle : nom générique du type, jamais le libellé libre
+      date: e.date, label: e.sorte === 'carte' && comptes.get(e.label) ? libelle(comptes.get(e.label)) : (libellePoste(S, e.sorte === 'ponctuelle' ? e.generique : e.poste || e.label) || 'ECHEANCE'),
+      amount: -euros(e.montant), kind: { contrat: 'contract', recurrent: 'recurring', carte: 'card', ponctuelle: 'contract' }[e.sorte] }));
     const over = s.depasses.filter(a => a.pm > 50).slice(0, 3).map(a => (libellePoste(S, a.label) || 'POSTE') + ' +' + Math.round(100 * (a.cur - a.pm) / a.pm) + ' %');
     let commun = null;
     let risque = null;

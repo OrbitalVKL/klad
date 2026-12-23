@@ -343,6 +343,7 @@
   // ------------------------------------------------------------ volets (sections rangées, posées dans la feuille du bas)
   const pile = [];
   const preparer = {};          // id de section → fonction appelée avant affichage (et à chaque rendu)
+  const fermetures = [];        // appelées quand le volet est refermé (et au verrouillage) : brouillons vidés
   let voletT = null;
   function ouvrirVolet(id, opts) {
     const sec = $(id);
@@ -367,7 +368,7 @@
     if (cls && cls.tri) { cls.tri = null; if (tri) tri.retenue = false; if (S && vue === 'trier') renderTri(); }
     const v = $('volet');
     v.querySelector('.sheet-scrim').classList.remove('on'); v.querySelector('.sheet').classList.remove('on');
-    const fin = () => { while (pile.length) $('rangement').appendChild($(pile.pop())); v.hidden = true; document.documentElement.classList.remove('volet-ouvert'); };
+    const fin = () => { while (pile.length) $('rangement').appendChild($(pile.pop())); v.hidden = true; document.documentElement.classList.remove('volet-ouvert'); $('voletTitre').textContent = ''; fermetures.forEach(fn => fn()); };
     clearTimeout(voletT);
     if (vite || v.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) fin(); else voletT = setTimeout(fin, 240);
   }
@@ -1030,6 +1031,7 @@
         if (k === 'proposee') { const x = KCo.ponctuels(budget()).find(y => y.r.id === o.id); aff = x ? x.prop : (KCo.propositionOp ? KCo.propositionOp(budget(), o.id) : null); }
         else if (k === 'impots') aff = { k, an: $('cmAn') ? $('cmAn').value : null };
         else if (k === 'avance') aff = { k, pour: $('cmPour') ? $('cmPour').value : 'renflouement' };
+        else if (k === 'echeance') { const id = $('cmEch') ? $('cmEch').value : '', e = window.KladPonctuelles.trouver(S, id); aff = { k, ech: id, type: e ? e.type : null }; }
         else if (k === 'autre') aff = { k, txt: $('cmTxt') ? $('cmTxt').value.trim() : '', eq: $('cmEq') ? $('cmEq').value : '' };
         else if (k) aff = { k };
         avant = KCo.affecter(o, aff);
@@ -2004,7 +2006,7 @@
     cacherToast();
     ['view-accueil', 'ravCorps', 'app-hero', 'bal-panel', 'app-seen', 'av-zone', 'tx', 'tx-suite', 'app-chips', 'cyc-nav', 'sv-bar', 'sv-eq', 'appart-corps', 'cm-tres', 'actions', 'rav-m', 'cm-plan', 'budget-main', 'tend-panel', 'ctr-zone',
       'view-impots', 'view-epargne', 'imp-panel', 'sauvState', 'plusCorps', 'connexions', 'banks', 'appInfo', 'keyState', 'log', 'listeComptes', 'formCompte',
-      'repriseApercu', 'repriseEtat', 'reglBudgetCorps', 'importerCorps', 'reglagesCorps', 'reglThemeCorps', 'reglAvanceCorps', 'syncDetail', 'opDetail', 'clsCorps', 'classementCorps', 'iconeCorps', 'posteCorps', 'ajoutCorps', 'virementsCorps', 'obsCorps', 'controleCorps', 'extrasCorps', 'claudeCorps', 'diagAffCorps', 'tri-scope', 'tri-pile', 'tri-n', 'tri-note', 'tri-live']
+      'repriseApercu', 'repriseEtat', 'reglBudgetCorps', 'importerCorps', 'reglagesCorps', 'reglThemeCorps', 'reglAvanceCorps', 'syncDetail', 'opDetail', 'clsCorps', 'ehCorps', 'classementCorps', 'iconeCorps', 'posteCorps', 'ajoutCorps', 'virementsCorps', 'obsCorps', 'controleCorps', 'extrasCorps', 'claudeCorps', 'diagAffCorps', 'tri-scope', 'tri-pile', 'tri-n', 'tri-note', 'tri-live']
       .forEach(id => { const e = $(id); if (e) e.textContent = ''; });
     $('tb-badge').hidden = true;
     ['appId', 'pemText', 'redirectUrl', 'pemFile', 'bankSearch', 'q'].forEach(id => { $(id).value = ''; });
@@ -2013,7 +2015,7 @@
 
   window.KladApp = {
     open, close, handleReturn, log, toast, toastAnnuler, copy, confirmInline, busy, changed, synchro, montrer, ouvertures, premierPlan,
-    ouvrirVolet, fermerVolet, retourVolet, preparer, rendus, rendre, redessiner, renderHaut, chrome, vue: () => vue, scope: () => scope, periode, choisirPeriode, versOps, etat: () => S, hooks: () => hooks, esc, isNative,
+    ouvrirVolet, fermerVolet, retourVolet, preparer, fermetures, rendus, rendre, redessiner, renderHaut, chrome, vue: () => vue, scope: () => scope, periode, choisirPeriode, versOps, etat: () => S, hooks: () => hooks, esc, isNative,
     ctx, budget, extras, infoSauvegarde, infoMaj, renouveler, ouvrirOp, trouverOp, trier, demoDebut, demoFin, ouvrirClasser,
     // 2.3.0 : nombre « à vérifier » (pastille « Tout »), recalculé (widget d'écran d'accueil)
     aVerifier: () => { if (!S) return 0; try { return Vu.compteursAVerifier(S, ctx()).tout; } catch (e) { return 0; } }

@@ -173,8 +173,8 @@
   function echeances(L) {
     if (!L || !L.length) return carte('ac-ec', 'Prochaines échéances', '31 jours', '<p class="note">Aucune échéance connue dans les 31 prochains jours.</p>');
     const corps = L.slice().sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0).slice(0, 4).map(e =>
-      li('<span class="ac-date num" aria-hidden="true">' + esc(U().jjmm(e.date)) + '</span>', e.label, e.scope === 'commun' ? 'commun' : 'perso', 'data-aller="contrats-' + (e.scope === 'commun' ? 'commun' : 'perso') + '"',
-        '<span class="num">' + esc(F().montant(e.montant)) + '</span>', e.label + ', ' + U().dLong(e.date) + ', ' + (e.scope === 'commun' ? 'commun' : 'perso') + ', débit ' + F().montant(e.montant))).join('');
+      li('<span class="ac-date num" aria-hidden="true">' + esc(U().jjmm(e.date)) + '</span>', e.label + (e.retard ? ' (en retard)' : ''), e.scope === 'commun' ? 'commun' : 'perso', 'data-aller="contrats-' + (e.scope === 'commun' ? 'commun' : 'perso') + '"',
+        '<span class="num">' + esc(F().montant(e.montant)) + '</span>', e.label + (e.retard ? ', en retard' : '') + ', ' + U().dLong(e.date) + ', ' + (e.scope === 'commun' ? 'commun' : 'perso') + ', débit ' + F().montant(e.montant))).join('');
     return carte('ac-ec', 'Prochaines échéances', '31 jours', corps + (L.length > 4 ? '<button type="button" class="ac-lien" data-aller="contrats-perso">Toutes les échéances (' + L.length + ') ›</button>' : ''));
   }
 

@@ -6,6 +6,10 @@ demandes, une version publiée par lot. Notes de version publiques : `docs/NOTES
 
 ## Statut
 
+**2.7.0** — « Grosses échéances » (échéances ponctuelles ; plan et maquettes validés par le propriétaire le 23/12) :
+carte dans l'Aperçu Nous, fiche, trésorerie, reste à vivre, provision mensuelle, affectation « Échéance ». Sans échéance
+enregistrée, aucun chiffre ne change. Détails : « 2.7.0 — détails techniques ».
+
 **2.6.0** — « Trier en cartes » (demande du propriétaire du 22/12, maquette « variante A » validée le 22/12) : le bouton
 central et « Trier / Classer une à une » ouvrent une page Trier (cartes, gestes, trois boutons, « Annuler ») à la place
 du volet « À voir ». Aucun calcul modifié. Détails : « 2.6.0 — détails techniques ».
@@ -197,6 +201,42 @@ réelles (contrôle de l'architecte) ; 1.0.0 identique à la 0.10.11 sur les jeu
 - Lien Grafit (résumé lu par Grafit, sans donnée identifiante) ; relevé de contrôle ; extras (mail, Claude), désactivés
   par défaut ; mode démo ; palettes Klad et Grafit ; thème clair / sombre.
 - **Tous les réglages se font dans Klad** (1.0.0) ; le complément importé n'est plus qu'une source de valeurs de départ.
+
+### 2.7.0 — détails techniques
+- Données : `S.budget.ponctuelles` (bloc « budget », absent = aucune ; la reprise ne l'efface pas). Calculs purs dans
+  `ponctuelles.js` (`KladPonctuelles`) ; vues `vponctuelles.js`, gestes `ecranponctuelles.js`, volet `#secEcheance`.
+- Reconnaissance : débits hors écarts, commun ou perso, de J−10 à J+45, une opération par date, montant toujours
+  proche : 2 € sur avis ; estimé : 15 %, ou 30 % si le libellé est explicite (« FONCI » pour la taxe, motif « solde »
+  pour l'impôt). Exclus, taxe : revenus fonciers, acompte, FONCIA, Crédit foncier, à la source ; impôt : foncier,
+  habitation, acompte, à la source. Au-delà, et pour les autres types : rattachement à la main. Libellés comparés sans
+  accents.
+- **Figeage** (`figer` / `geler`) : à tout enregistrement d'une fiche (et avant « marquer payée », rattachement, avis
+  foncier), chaque paiement reconnu est écrit dans `paye` avec le montant réellement prélevé ; seul le reste (montant −
+  déjà payé) est réparti. Le montant d'avant est gardé (`prevu`) et revient si l'on détache.
+- Synchro : `paye` suit l'opération (en cours → comptabilisée, doublons, réassociation). Opération disparue : impôt et
+  taxe recherchés de nouveau ; autres types : « opération rattachée introuvable », comptée payée, détachable.
+- Entrée mal formée (date, montant, type) : ignorée partout, jamais effacée.
+- Pas de double compte : ligne budget « Taxe foncière » **non mensuelle** (quel que soit le payeur) et « Impôts » non
+  mensuelle (échéance du commun) de la même année remplacées, avec leur provision ; contrats non mensuels de même ;
+  « solde étalé » remplacé ; solde détecté en plusieurs fois écarté des prochaines échéances. Ligne **mensuelle** :
+  gardée, avec un avertissement dans la fiche.
+- Comptage : trésorerie (retards au jour même), fin de mois et marge du commun (dates jusqu'à la fin du mois, retards
+  compris), reste à vivre (perso : dates du cycle et retards, moins ce que les postes « Taxe foncière » / « Impôts »
+  attendent déjà), prochaines échéances (retard à la date du jour, « en retard »).
+- Provision : l'argent de côté couvre d'abord les retards. Paiement d'impôt : enveloppe de l'échéance, puis le reste sur
+  « Impôts » de l'année d'avant. Affectation « Échéance » : garde le type (équilibre stable après suppression).
+- Fiche : saisie invalide ou contradictoire refusée ; type et année figés dès qu'une date est payée ; pas de nouveau
+  dessin pendant une saisie ; brouillon vidé à la fermeture et au verrouillage.
+- Points d'entrée : `commun.js` (`tresorerie`, `enveloppes`, `statuts` : « grosse échéance », enveloppe `echeance|id`
+  hors équilibre pour l'impôt), `budget.js` (`echeances`, `resteAVivre`), `fisc.js` (`tfPayee`, alerte non répétée),
+  `resume.js` (nom générique seulement, type `contract`), `demo.js` (libellés libres masqués).
+- L'année d'un solde d'impôt est celle du paiement (l'enveloppe « Impôts » porte l'année des revenus, une de moins).
+- Limites connues : « marquée payée » ne renseigne pas le tableau Foncier ; un poste ou contrat **mensuel** du même
+  objet fait double emploi tant qu'on ne le retire pas (avertissement seulement) ; l'affectation d'un virement posée
+  sur une opération encore « en cours » n'est pas reportée sur la comptabilisée (comme avant la 2.7.0) ; sans nouvel
+  enregistrement, la carte montre le montant prévu et non le montant réellement prélevé.
+- Tests : `test/lot270.test.mjs`, dont la non-régression sans échéance contre des empreintes figées de la 2.6.0
+  (`test/references/sans-echeance-2.6.0.json`, calculées avec `empreintes` de `test/jeux.mjs` sur les scripts 2.6.0).
 
 ### 2.6.0 — détails techniques
 - Page `#view-trier` (`VUES.trier`, `RETOUR.trier`) ; `app.js` : `trier(mode, perim)` (`'nc'` : non classées, sinon
@@ -1126,7 +1166,7 @@ Opérations, Plus en page, Budget et Commun en sous-vues, Impôts et Épargne ; 
 | — | Retours du relevé 1.1.2 : en route en jours ouvrés, retards du commun, période du dépassement, journal, mode démo | 1.1.3 | fait |
 | — | Nouvelle interface : Aperçu Moi / Nous, barre à 5 entrées avec Trier (inclut 1.3.5 et 1.3.6) | 2.0.0 | fait |
 | — | Trier en cartes (validé le 22/12, variante A) | 2.6.0 | fait |
-| — | Échéances ponctuelles (impôt estimé, taxe foncière, provisions ; validé le 22/12) | 2.7.0 | à faire |
+| — | Échéances ponctuelles (impôt estimé, taxe foncière, provisions ; validé le 22/12) | 2.7.0 | fait |
 
 ## Série UX (0.10.0 → 0.10.6, faite)
 
@@ -1401,12 +1441,12 @@ Restent :
   28/10/2026, Opérations et Trier simulés) ; à republier dans l'artefact du propriétaire pour chaque itération d'interface.
 - Pistes déjà montrées dans le prototype et non livrées : filtres Moi / Nous des Opérations (« Trier en cartes » est
   livré en 2.6.0).
-- Lots suivants : voir « Feuille de route » (2.7.0). Toute nouvelle donnée de l'Accueil va dans `vapercu.js`
+- Lots suivants : voir « Feuille de route ». Toute nouvelle donnée de l'Accueil va dans `vapercu.js`
   (page Moi ou Nous), avec un accès à l'écran détaillé.
 
 ## Points d'appui laissés par la 1.3.0
 
-- Lot 2.7.0 (ancien 1.4.0, point 8 du propriétaire) : « échéances ponctuelles » (impôt sur le revenu, taxe foncière, régularisation,
+- Fait en 2.7.0 (ancien 1.4.0, point 8 du propriétaire) : « échéances ponctuelles » (impôt sur le revenu, taxe foncière, régularisation,
   appel exceptionnel) avec estimation → avis → constaté, échéancier (solde ≤ 300 € fin septembre, sinon 4 fois de
   septembre à décembre ; taxe foncière mi-octobre), compte payeur, partage, provision mensuelle dans une enveloppe
   dédiée, trésorerie / Grafit / reste à vivre sur leurs seules dates (aujourd'hui `impots()` répète le dernier prélèvement

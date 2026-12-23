@@ -235,6 +235,12 @@
       list.push(x); ids.add(id); r.deplacees++;
     }
     trier(list);
+    // 2.7.0 : paiements des grosses échéances rattachés aux opérations déplacées
+    const P = S.budget && S.budget.ponctuelles;
+    for (const e of Array.isArray(P) ? P : []) for (const d of (e && Array.isArray(e.dates)) ? e.dates : []) {
+      const k = n.id + '|' + n.id;
+      if (d && typeof d.paye === 'string' && d.paye.indexOf(k) === 0) d.paye = a.id + '|' + a.id + d.paye.slice(k.length);
+    }
     if (S.soldes[n.id]) S.soldes[a.id] = S.soldes[n.id];
     a.source = Object.assign({}, n.source);
     a.sync = Object.assign({}, n.sync);
@@ -324,8 +330,22 @@
     if (!r.exEnCours && d.exEnCours) r.exEnCours = d.exEnCours;
     return renvoyer(S, d.id, r.id);
   }
+  // 2.7.0 : paiements des grosses échéances (« compte|opération ») : ils suivent l'opération qui la remplace.
+  function renvoyerPonctuelles(S, ancien, nouveau) {
+    const ch = [], L = S.budget && S.budget.ponctuelles;
+    for (const e of Array.isArray(L) ? L : []) {
+      let n = 0;
+      for (const d of (e && Array.isArray(e.dates)) ? e.dates : []) {
+        if (!d || typeof d.paye !== 'string') continue;
+        const k = d.paye.indexOf('|');
+        if (k >= 0 && d.paye.slice(k + 1) === ancien) { d.paye = d.paye.slice(0, k + 1) + nouveau; n++; }
+      }
+      if (n) ch.push({ t: 'ponct', id: e.id });
+    }
+    return ch;
+  }
   function renvoyer(S, ancien, nouveau) {
-    const ch = [];
+    const ch = renvoyerPonctuelles(S, ancien, nouveau);
     const D = S.budget;
     if (D && D.exc && D.exc[ancien]) { if (!D.exc[nouveau]) { D.exc[nouveau] = D.exc[ancien]; ch.push({ t: 'exc' }); } delete D.exc[ancien]; }
     if (D && D.equilibre && Array.isArray(D.equilibre.items)) for (const x of D.equilibre.items) if (x && x.op === ancien) { x.op = nouveau; ch.push({ t: 'eq', id: x.id }); }
@@ -339,7 +359,11 @@
   function annulerRenvois(S, ancien, nouveau, ch) {
     const D = S.budget;
     for (const c of ch || []) {
-      if (c.t === 'exc' && D && D.exc) { D.exc[ancien] = D.exc[nouveau]; delete D.exc[nouveau]; }
+      if (c.t === 'ponct') {
+        const e = D && Array.isArray(D.ponctuelles) && D.ponctuelles.find(y => y && y.id === c.id);
+        if (e) renvoyerPonctuelles({ budget: { ponctuelles: [e] } }, nouveau, ancien);
+      }
+      else if (c.t === 'exc' && D && D.exc) { D.exc[ancien] = D.exc[nouveau]; delete D.exc[nouveau]; }
       else if (c.t === 'eq' && D && D.equilibre) { const x = (D.equilibre.items || []).find(y => y.id === c.id); if (x) x.op = ancien; }
       else {
         const o = (S.ops[c.compte] || []).find(y => y.id === c.op);
@@ -352,13 +376,15 @@
 
   // En cours → comptabilisée (une pour une, date la plus proche d'abord). Renvoie le nombre de fusions.
   // noter(enCours, comptabilisee) (1.1.3) : appelé à chaque fusion, pour le journal.
-  function rapprocher(list, noter) {
+  // suivre(ancienId, nouveauId) (2.7.0) : appelé pour toute opération en cours remplacée.
+  function rapprocher(list, noter, suivre) {
     const pend = list.filter(o => o.statut === 'en_cours' && o.source === 'eb').sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
     const book = list.filter(o => o.statut === 'comptabilisee' && o.source === 'eb');
     const retirer = new Set();
     let n = 0;
     for (const p of pend) {
-      if (book.some(b => b.exEnCours === p.id)) { retirer.add(p.id); continue; }   // déjà fusionnée, encore listée
+      const deja = book.find(b => b.exEnCours === p.id);
+      if (deja) { retirer.add(p.id); if (suivre) suivre(p.id, deja.id); continue; }   // déjà fusionnée, encore listée
       let best = null, bd = Infinity;
       for (const b of book) {
         if (b.exEnCours || b.montant !== p.montant) continue;
@@ -376,6 +402,7 @@
       if (p.ecartVu) best.ecartVu = true;
       retirer.add(p.id);
       if (noter) noter(p, best);
+      if (suivre) suivre(p.id, best.id);
       n++;
     }
     if (retirer.size) for (let i = list.length - 1; i >= 0; i--) if (retirer.has(list[i].id)) list.splice(i, 1);
@@ -473,7 +500,7 @@
       }
     }
     for (const o of list) if (o.source === 'eb' && o.statut === 'en_cours' && !vues.has(o.id) && !o.absente) o.absente = jour;
-    st.fusionnees = rapprocher(list, (p, b) => noter('fusion', 'en-cours', p, b));
+    st.fusionnees = rapprocher(list, (p, b) => noter('fusion', 'en-cours', p, b), (ancien, nouveau) => renvoyerPonctuelles(S, ancien, nouveau));
     // 1.1.2 : opération comptabilisée lue auparavant et que la banque ne renvoie plus sur la même période (elle l'a
     // relue à une autre date, souvent avec une référence ajoutée au libellé) : fusionnée dans la version renvoyée
     // (même montant, 5 jours au plus, même libellé de base ; ce qui a été fait à la main la suit). 1.3.2 : sinon, plus
