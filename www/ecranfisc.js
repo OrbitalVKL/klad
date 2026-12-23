@@ -151,7 +151,9 @@
       const d = D(); d.tf = d.tf || {}; const avant = JSON.stringify(d.tf);
       d.tf.avis = Object.assign({}, d.tf.avis, { [an]: { total: t, base: b > 0 ? b : null, at: A.budget().auj } });
       A.log('info', 'Avis de taxe foncière enregistré.');
-      modifie('Avis de taxe foncière ' + an + ' enregistré.', avant, v => { D().tf = JSON.parse(v); });
+      // 2.7.0 : l'avis remplace l'estimation de la grosse échéance de la même année
+      const KP = window.KladPonctuelles, maj = KP ? KP.avisFoncier(S(), an, Math.round(t * 100), A.budget()) : null;
+      modifie('Avis de taxe foncière ' + an + ' enregistré' + (maj ? ' ; échéance mise à jour.' : '.'), avant, v => { D().tf = JSON.parse(v); if (maj) KP.annuler(S(), maj.avant); });
       return;
     }
     const X = extras();

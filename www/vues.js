@@ -463,6 +463,7 @@
       const autreNom = qui === 'autre' ? (Rc.moi || 'l\'autre personne') : (Rc.autre || 'l\'autre personne');
       const effet = a => {
         if (a.k === 'impots') return 'hors de l\'équilibre de l\'appartement ; l\'enveloppe ne paie que les prélèvements d\'impôt';
+        if (a.k === 'echeance') { const e = g.KladPonctuelles && g.KladPonctuelles.trouver(B.S, a.ech); return 'mis de côté pour cette échéance ; l\'enveloppe ne paie que son paiement' + ((a.type || (e && e.type)) === 'impot' ? ' ; hors de l\'équilibre de l\'appartement' : ''); }
         if (a.k === 'avance') {
           const l = aff === a ? KCo.avances(B).lignes.find(y => y.r.id === o.id) : null;
           const pour = l && l.qui === 'autre' ? (Rc.autre || 'l\'autre personne') : (Rc.moi || 'vous');
@@ -483,12 +484,22 @@
           '<span class="cm-ch-r" aria-hidden="true"></span><span class="cm-ch-t"><b>' + esc(titre) + '</b><span class="subs">' + esc(texte) + '</span></span></button>' +
           (champ ? '<div class="cm-ch-f">' + champ + '</div>' : '') + '</div>';
       };
+      // 2.7.0 : mis de côté pour une grosse échéance du commun (proposé seulement s'il y en a une à payer)
+      const choixEcheance = () => {
+        const KP = g.KladPonctuelles;
+        if (!KP) return '';
+        const L = KP.etats(B).filter(s => (s.e.payeur !== 'perso' && !s.payee) || (aff && aff.k === 'echeance' && aff.ech === s.e.id));
+        if (!L.length) return '';
+        return choix('echeance', 'Échéance', 'Mis de côté pour une grosse échéance.',
+          '<label class="ctl" for="cmEch">pour <select id="cmEch">' + L.map(s => '<option value="' + esc(s.e.id) + '"' + (aff && aff.ech === s.e.id ? ' selected' : '') + '>' + esc(KP.nom(s.e) + ' ' + s.e.an) + '</option>').join('') + '</select></label>');
+      };
       h += '<div class="cm-choix" role="group" aria-label="Affectation du virement">' +
         choix('avance', 'Avance au commun', 'Versé seul pour renflouer le commun : la part de ' + autreNom + ' compte en faveur de celui ou celle qui a versé.',
           '<label class="ctl" for="cmPour">pour <select id="cmPour"><option value="renflouement">renflouer le commun</option>' +
           postes.map(a => '<option value="' + esc(a.key) + '"' + (cur.k === 'avance' && cur.pour === a.key ? ' selected' : '') + '>' + esc(a.label) + '</option>').join('') + '</select></label>') +
         choix('impots', 'Impôts', 'Mis de côté pour l\'impôt : hors équilibre, ne paie que les prélèvements d\'impôt.',
           '<label class="ctl" for="cmAn">année <select id="cmAn">' + [an - 1, an, an + 1].map(y => '<option' + (y === an ? ' selected' : '') + '>' + y + '</option>').join('') + '</select></label>') +
+        choixEcheance() +
         choix('reserve', 'Réserve', 'Mis de côté sur le commun. Dans l\'équilibre : comme son classement d\'origine (' + orig + ').') +
         choix('remb', 'Remboursement', 'Argent rendu (trop-perçu, remboursement). Dans l\'équilibre : comme son classement d\'origine (' + orig + ').') +
         choix('autre', 'Autre', 'À préciser, avec son effet dans l\'équilibre.',

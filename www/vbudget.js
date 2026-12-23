@@ -641,8 +641,8 @@
         '<div class="ctr-pp">' + chip(x.etat) + (x.etat.texte !== 'aligné' ? ' <button class="linkbtn" type="button" data-versprevu="' + esc(x.poste) + '">→ prévu</button>' : '') + '</div></div></li>').join('') + '</ul>');
     }
     const E = KB().echeances(B, 31).filter(x => x.scope === scope || x.sorte === 'carte');
-    h += sous('echeances', 'Échéances des 31 prochains jours', E.length ? E.length + ' échéance' + (E.length > 1 ? 's' : '') : 'aucune', (E.length ? '<ul class="list">' + E.map(x => '<li><div class="grow">' + esc(x.label) +
-      '<small><span class="num">' + esc(jjmmaa(x.date)) + '</span><span class="inf inl"> · ' + esc({ contrat: 'contrat', recurrent: 'prélèvement récurrent', carte: 'carte à débit différé' }[x.sorte]) + '</span></small></div><span class="num">' + esc(e2(x.montant)) + '</span></li>').join('') + '</ul>'
+    h += sous('echeances', 'Échéances des 31 prochains jours', E.length ? E.length + ' échéance' + (E.length > 1 ? 's' : '') : 'aucune', (E.length ? '<ul class="list">' + E.map(x => '<li><div class="grow">' + esc(x.label) + (x.retard ? ' <em class="eh-retard">en retard</em>' : '') +
+      '<small><span class="num">' + esc(jjmmaa(x.date)) + '</span><span class="inf inl"> · ' + esc({ contrat: 'contrat', recurrent: 'prélèvement récurrent', carte: 'carte à débit différé', ponctuelle: 'grosse échéance' }[x.sorte]) + '</span></small></div><span class="num">' + esc(e2(x.montant)) + '</span></li>').join('') + '</ul>'
       : '<p class="muted">Aucune échéance connue.</p>'));
     h += U().comment('Montants des contrats et documents (pas des relevés), comparés au dernier prélèvement trouvé avec le mot du libellé bancaire. « → prévu » reporte le total des contrats du poste dans le budget (annulable).');
     return h;
@@ -725,6 +725,7 @@
       L('= Marge', '', b.marge, c && c.marge, p && p.marge, 'mg') + L('− Variable', 'dépensé / reste du budget / dépensé', b.variable, c && c.variable, p && p.variable, 'b') +
       L('= Reste à vivre', '', b.reste, c && c.reste, p && p.reste, 'rv') +
       '</tbody></table></div>' +
+      (p && p.ponct ? '<p class="muted small">Charges fixes à venir : dont ' + esc(e2(p.ponct)) + ' de grosses échéances payées depuis un compte perso.</p>' : '') +
       '<p class="muted small">Jusqu\'au ' + esc(jjmmaa(rav.fin)) + '. Colonne « dernier salaire » : le salaire du cycle moins ce qui est déjà dépensé. ' +
       'Colonne « comptes courants » : les soldes des comptes courants moins la somme due sur la carte à débit différé, les charges fixes pas encore prélevées et le reste du budget variable.' +
       (p ? ' Colonne « argent de poche » : le salaire du cycle moins toutes les charges fixes prévues, prélevées ou non, et ce qui est déjà dépensé.' : '') + '</p>';

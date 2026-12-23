@@ -2,6 +2,21 @@
 
 Ouvertes depuis l'appli : Plus › Aide et à propos › À propos › « Notes de version ». Aucune donnée personnelle.
 
+## 2.7.0
+
+- **Grosses échéances** (Aperçu Nous) : solde d'impôt, taxe foncière, régularisation de charges, appel exceptionnel ou
+  autre. Rien n'est ajouté ni compté sans vous ; sans échéance enregistrée, aucun chiffre ne change. Quand Klad a une
+  estimation (impôt, taxe foncière), il la propose avec « Ajouter ».
+- Dates proposées et modifiables (solde d'impôt de plus de 300 € : en quatre fois), montant estimé ou sur avis,
+  payée depuis le compte commun ou votre compte, partage, et **ce qu'il faut mettre de côté chaque mois**.
+- Le paiement de l'impôt ou de la taxe foncière est reconnu quand le montant est proche ; sinon, rattachez l'opération
+  ou marquez « payée ».
+  Une date passée sans paiement reste affichée jusque-là. Chaque action a « Annuler ».
+- La fin de mois, la marge du commun et la trésorerie sur 12 mois comptent ces échéances ; celles payées depuis votre
+  compte entrent dans le reste à vivre du cycle concerné. En retard, elles restent affichées « en retard ».
+- Un virement reçu peut être affecté à une échéance (« Échéance »), pour le mettre de côté.
+- Klad ne déplace jamais d'argent.
+
 ## 2.6.0
 
 - **Trier en cartes** : le bouton du milieu ouvre un écran « Trier » où les opérations à vérifier passent une par une,

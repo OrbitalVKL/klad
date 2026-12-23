@@ -93,7 +93,7 @@
     const apres = L.filter(e => e.date >= plusJours(auj, 7));
     if (suite) cases += '<span class="ap-suite">' + suite + '</span>';
     const liste = L.slice().sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0).map(e =>
-      '<li><span class="d num">' + esc(U().jjmm(e.date)) + '</span><span class="l">' + esc(e.label) + '<small class="inf">' + esc({ contrat: 'contrat', recurrent: 'prélèvement récurrent', carte: 'carte à débit différé' }[e.sorte] || '') + (scope === 'tout' ? ' · ' + (e.scope === 'commun' ? 'commun' : 'perso') : '') + '</small></span><b class="num">' + esc(F().montant(e.montant)) + '</b></li>').join('');
+      '<li><span class="d num">' + esc(U().jjmm(e.date)) + '</span><span class="l">' + esc(e.label) + (e.retard ? ' <em class="eh-retard">en retard</em>' : '') + '<small class="inf">' + esc({ contrat: 'contrat', recurrent: 'prélèvement récurrent', carte: 'carte à débit différé', ponctuelle: 'grosse échéance' }[e.sorte] || '') + (scope === 'tout' ? ' · ' + (e.scope === 'commun' ? 'commun' : 'perso') : '') + '</small></span><b class="num">' + esc(F().montant(e.montant)) + '</b></li>').join('');
     return '<div class="ap-days">' + cases + '</div>' + (L.length ? '<details class="ap-plis"><summary>' + L.length + ' échéance' + (L.length > 1 ? 's' : '') + ' sur 31 jours' + (apres.length ? ' · ' + apres.length + ' après le ' + esc(jm(plusJours(auj, 6))) : '') + '</summary><ul class="ap-ech">' + liste + '</ul></details>'
       : '<p class="ap-note">Aucune échéance connue dans les 31 prochains jours.</p>');
   }
@@ -256,6 +256,7 @@
         '<b class="num' + (T.min < 0 ? ' bad-t' : '') + '">' + esc(F().solde(T.min)) + '</b><small>point bas</small>' + (T.negAt ? '<small class="bad-t">découvert le ' + esc(U().jjmm(T.negAt)) + '</small>' : '') + '</button>';
     }
     if (tu) h += '<div class="ap-tiles">' + tu + '</div>';
+    if (g.KladVuesPonctuelles) h += g.KladVuesPonctuelles.carte(B);
     // répartition du solde
     let D = null;
     try { D = KC().decomposition(B); } catch (e) { D = null; }
@@ -325,6 +326,7 @@
       h += VA().aVerifier([{ cle: 'averifier-commun', texte: n + ' opération' + (n > 1 ? 's' : '') + ' du commun à vérifier', sous: nv.n ? nv.n + ' à voir : ' + nv.noms.join(', ') : 'non classées ou à rapprocher', niveau: 'info' }]);
     }
     h += tuiles(d, B);
+    if (g.KladVuesPonctuelles) h += g.KladVuesPonctuelles.carte(B);
     return h;
   }
   // tuiles Équilibre et 12 prochains mois (Nous)

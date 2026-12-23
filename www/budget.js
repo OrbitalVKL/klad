@@ -694,7 +694,7 @@
     for (let i = 0; i < 24 && !due(ld); i++) ld = shift(ld, -1);
     return shift(ld, per * k);
   }
-  function reserveCommun(B) {
+  function reserveCommun(B, avecMois) {
     let v = 0;
     const det = [];
     for (const a of postes(B, 'commun').lignes) {
@@ -703,7 +703,9 @@
       let n = m0 ? 0 : 1;
       if (m0) { let m = m0; while (m < B.auj.slice(0, 7)) { m = shift(m, 1); n++; } n = Math.max(0, n - 1); }
       n = Math.min(n, a.per);
-      const r = a.amt * n;
+      let r = a.amt * n;
+      // 2.7.0 : ligne remplacée par une grosse échéance : sa provision ne compte pas deux fois
+      if (g.KladPonctuelles && g.KladPonctuelles.liste(B.S).length) r = g.KladPonctuelles.provisionLigne(B, a, r, avecMois);
       if (r > DEMI) { v += r; det.push({ label: a.label, montant: r }); }
     }
     return { v, det };
@@ -936,7 +938,15 @@
     const St = stats(B);
     const sal = salGot > 0 ? salGot : (St.last ? St.last.m : 0), salDate = salGot > 0 ? salRows[salRows.length - 1].date : (St.last ? St.last.date : '');
     const fixSp = T.fixe.c, varSp = res.total.C - T.fixe.c;
-    const fixLeft = T.fixe.left, varLeft = T.courante.left + T.optionnelle.left;
+    // 2.7.0 : échéances personnelles non payées datées dans le cycle : ajoutées aux charges encore à venir (« comptes
+    // courants » et « argent de poche »), sans reprendre ce que les lignes « Taxe foncière » et « Impôts » attendent déjà
+    let ponct = 0;
+    if (g.KladPonctuelles && g.KladPonctuelles.liste(B.S).length) {
+      const P = g.KladPonctuelles, v = P.aVivre(B, res.per.start, res.per.end);
+      const deja = test => res.sections.fixe.lignes.filter(test).reduce((t, a) => t + Math.max(0, a.left), 0);
+      ponct = v.total - Math.min(v.fonciere, deja(a => P.estLigneFonciere(a.label + ' ' + a.key))) - Math.min(v.impot, deja(a => a.key === 'f|Impôts'));
+    }
+    const fixLeft = T.fixe.left + ponct, varLeft = T.courante.left + T.optionnelle.left;
     const budget = { base: sal, fixes: fixSp, marge: sal - fixSp, variable: varSp, reste: sal - fixSp - varSp, date: salDate };
     const Bs = soldes(B, ['courant']);
     // 1.3.5 : somme due sur les cartes à débit différé, pas encore prélevée sur un compte courant : retirée de la base
@@ -946,6 +956,7 @@
     // 2.5.0 : « argent de poche » : salaire − charges fixes prélevées − charges fixes encore à venir − variable dépensé
     // (une charge fixe prévue est retirée d'avance : son prélèvement ne fait pas baisser le montant, sauf dépassement)
     const poche = { base: sal, fixes: fixSp, avenir: fixLeft, marge: sal - fixSp - fixLeft, variable: varSp, reste: sal - fixSp - fixLeft - varSp, date: salDate };
+    if (ponct > 0) { poche.ponct = ponct; if (comptes) comptes.ponct = ponct; }
     return { budget, comptes, poche, fin: res.per.end, base: comptes ? 'accounts' : 'budget', valeur: comptes ? comptes.reste : budget.reste };
   }
 
@@ -977,6 +988,8 @@
     const fin = plusJours(B.auj, jours), out = [];
     const ajoute = (date, montant, label, sorte, scope, poste) => { if (date >= B.auj && date <= fin && montant > DEMI) out.push({ date, montant: Math.round(montant), label, sorte, scope, poste: poste || null }); };
     const avance = (d, per) => { const m = shift(d.slice(0, 7), per); return m + '-' + String(Math.min(+d.slice(8, 10), joursMois(m))).padStart(2, '0'); };
+    // 2.7.0 : échéances ponctuelles ; un contrat ou un récurrent détecté qui est la même chose n'est pas répété
+    const P = g.KladPonctuelles && g.KladPonctuelles.liste(B.S).length ? g.KladPonctuelles : null;
     for (const c of B.D.contrats || []) {
       if (!c.montant) continue;
       const d = dernierDebit(B, c);
@@ -984,6 +997,7 @@
       let n = avance(dateCompte(d), c.per || 1);
       for (let i = 0; i < 40 && n < B.auj; i++) n = avance(n, c.per || 1);
       if (c.fin && n > c.fin) continue;               // 1.3.4 : rien après la fin du contrat
+      if (P && P.memeObjet(B, c.sc, n, c.label + ' ' + (c.motif || ''), c.montant, 'contrat', c.per || 1, c.poste)) continue;
       ajoute(n, c.montant, c.label, 'contrat', c.sc, c.poste ? c.poste.slice(2) : null);
     }
     // récurrents : même compte, mêmes premiers mots, au moins 2 des 3 derniers mois, montants proches
@@ -1004,12 +1018,20 @@
       if (contratDe(B, sc, last.label)) continue;
       const n = avance(dateCompte(last), 1);
       if (n < plusJours(B.auj, -3)) continue;
+      if (P && P.memeObjet(B, sc, n, last.label, md, 'recurrent')) continue;
       ajoute(n < B.auj ? B.auj : n, md, natureDe(B, last.cat) === 'fixe' ? last.sub : last.cat, 'recurrent', sc);
     }
     for (const c of B.comptes) {
       if (c.role !== 'carte_differee' || (c.devise || 'EUR') !== 'EUR') continue;
       const d = K().dette(B.S, c, B.now);
       if (d && d.le) ajoute(d.le, d.centimes, c.libelle, 'carte', 'perso');
+    }
+    if (P) for (const { e, d } of P.dues(B)) {
+      if (d.date > fin || !(d.montant > DEMI)) continue;
+      // en retard (paiement non retrouvé) : montrée à la date du jour
+      const retard = d.date < B.auj, x = { date: retard ? B.auj : d.date, montant: d.montant, label: P.nom(e), generique: P.generique(e), sorte: 'ponctuelle', scope: e.payeur === 'perso' ? 'perso' : 'commun', poste: null };
+      if (retard) x.retard = true;
+      out.push(x);
     }
     return out.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : b.montant - a.montant);
   }

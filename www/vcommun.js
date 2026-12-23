@@ -109,7 +109,9 @@
   function tresorerie(B, D, R) {
     const C = D.C, cur = B.auj.slice(0, 7);
     const Wd = 340, H = 140, pad = { l: 48, r: 8, t: 10, b: 22 };
-    const vals = C.months.map(m => m.end).concat(C.months.map(m => m.low), [0, C.start]);
+    // 2.7.0 : part des grosses échéances, en contour au-dessus de la barre du mois
+    const VP = g.KladVuesPonctuelles, part = m => (VP ? VP.partMois(C, m) : 0);
+    const vals = C.months.map(m => m.end).concat(C.months.map(m => m.low), [0, C.start], C.months.filter(m => part(m.m) > 0).map(m => m.end + part(m.m)));
     const lo = Math.min(...vals), hi = Math.max(100, ...vals);
     const step = (() => { const r = (hi - lo) / 5, e = Math.pow(10, Math.floor(Math.log10(Math.max(r, 1)))), f = r / e; return (f <= 1.5 ? 1 : f <= 3 ? 2 : f <= 7 ? 5 : 10) * e; })();
     const top = Math.ceil(hi / step) * step, bot = Math.floor(lo / step) * step;
@@ -121,6 +123,8 @@
     C.months.forEach((mo, i) => {
       const cx = pad.l + i * bw + bw / 2, bwi = Math.max(4, Math.min(26, bw * 0.5)), v = mo.end, tp = Math.min(y(v), y(0)), hh = Math.max(1, Math.abs(y(v) - y(0)));
       sv += '<rect x="' + (cx - bwi / 2).toFixed(1) + '" y="' + tp.toFixed(1) + '" width="' + bwi.toFixed(1) + '" height="' + hh.toFixed(1) + '" rx="2" fill="' + (v < 0 ? 'var(--bad)' : 'var(--good)') + '" opacity=".85"><title>' + esc(mLabel(mo.m)) + ' : fin de mois ' + s2(v) + (mo.low < v - 50 ? ' · point bas ' + s2(mo.low) : '') + '</title></rect>';
+      const pe = part(mo.m);
+      if (pe > 0) sv += '<rect class="eh-graph" x="' + (cx - bwi / 2).toFixed(1) + '" y="' + y(v + pe).toFixed(1) + '" width="' + bwi.toFixed(1) + '" height="' + Math.max(1, y(v) - y(v + pe)).toFixed(1) + '" fill="none" stroke="var(--bad)" stroke-width="1.5" stroke-dasharray="3 2"><title>' + esc(mLabel(mo.m)) + ' : grosses échéances ' + s2(pe) + '</title></rect>';
       if (mo.low < v - 50) sv += '<line x1="' + (cx - bwi / 2 - 2).toFixed(1) + '" x2="' + (cx + bwi / 2 + 2).toFixed(1) + '" y1="' + y(mo.low).toFixed(1) + '" y2="' + y(mo.low).toFixed(1) + '" stroke="' + (mo.low < 0 ? 'var(--bad)' : 'var(--ink-2)') + '" stroke-width="2"/>';
       if (i % Math.max(1, Math.ceil(56 / bw)) === 0) sv += '<text x="' + cx.toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" fill="var(--muted)" font-family="JetBrains Mono, monospace" font-size="12">' + esc(mLabel(mo.m)) + '</text>';
     });
@@ -132,9 +136,10 @@
     if (D.recM > 50) Rz.push('<b>Manque qui revient</b> : ' + e2(D.recM) + ' de plus par mois de contrats au-dessus du budget → aligner le budget (bouton sous chaque poste) augmente les virements demandés.');
     if (D.pon > 0) Rz.push('Le <b>virement ponctuel de ' + e0(D.pon) + '</b> (' + e0(D.ponMoi) + ' ' + esc(R.moi) + ' · ' + e0(D.ponAutre) + ' ' + esc(R.autre) + ', au prorata des charges non mensuelles : ' + Math.round(D.wG * 100) + ' / ' + Math.round(100 - D.wG * 100) + ') évite le découvert du ' + dfr(C.minAt) + '.');
     if (!Rz.length) Rz.push('La réserve couvre les échéances des 12 prochains mois.');
-    const dueTxt = C.due.slice(0, 6).map(d => '<li><span class="du-m">' + esc(mLabel(d.m)) + '</span><span class="du-l">' + esc(String(d.lab).replace(/^Charges de copropriété$/, 'Copropriété').replace(/^Charges parking$/, 'Parking')) + (d.late ? ' ' + chip('bad', 'en retard') : '') + '</span><b class="num du-v">' + e2(d.v) + '</b></li>').join('');
+    const dueTxt = C.due.filter(d => !d.ponct).slice(0, 6).map(d => '<li><span class="du-m">' + esc(mLabel(d.m)) + '</span><span class="du-l">' + esc(String(d.lab).replace(/^Charges de copropriété$/, 'Copropriété').replace(/^Charges parking$/, 'Parking')) + (d.late ? ' ' + chip('bad', 'en retard') : '') + '</span><b class="num du-v">' + e2(d.v) + '</b></li>').join('');
     return '<div class="cm-cash"><div><div class="cm-min ' + (C.min < 0 ? 'neg' : 'pos') + '"><span class="sb-l">Solde le plus bas prévu</span><b class="num">' + s2(C.min) + '</b><span class="subs">le ' + dfr(C.minAt) + (C.min < 0 ? ' — découvert si rien ne change' : ' — pas de découvert prévu') + '</span></div>' +
-      '<svg viewBox="0 0 ' + Wd + ' ' + H + '" width="100%" height="' + H + '" preserveAspectRatio="none" role="img" aria-label="Solde du compte commun en fin de mois sur 12 mois">' + sv + '</svg><p class="cm-sit">' + esc(parts.join(' ')) + '</p>' +
+      '<svg viewBox="0 0 ' + Wd + ' ' + H + '" width="100%" height="' + H + '" preserveAspectRatio="none" role="img" aria-label="Solde du compte commun en fin de mois sur 12 mois">' + sv + '</svg>' +
+      (VP && VP.repere(C) ? '<p class="eh-repere">En pointillé : ' + esc(VP.repere(C)) + '</p>' : '') + '<p class="cm-sit">' + esc(parts.join(' ')) + '</p>' + (VP ? VP.tresorerie(C) : '') +
       U().comment('Barres : solde en fin de mois ; trait : point le plus bas du mois. Départ : solde réel du compte commun. Virements permanents à leur jour (ceux déjà reçus ce mois sont exclus), prélèvements mensuels au jour du dernier prélèvement et au montant du contrat, échéances trimestrielles aux mois de trimestre ; un paiement de plusieurs échéances couvre autant de trimestres.') + '</div>' +
       '<div class="cm-due"><span class="sb-l">Prochaines échéances non mensuelles</span>' + (dueTxt ? '<ul>' + dueTxt + '</ul>' : '<p class="muted">aucune</p>') +
       '<span class="sb-l" style="margin-top:8px">Réserve · ' + e0(D.pW) + ' mis de côté par mois</span><p class="subs" style="margin:2px 0 0">' + Rz.join(' ') + '</p></div></div>';

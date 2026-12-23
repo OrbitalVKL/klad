@@ -292,7 +292,11 @@
   }
   function tfPayee(X, y) {
     const TF = tfDe(X), av = TF && TF.avis[y];
-    return X.B.rows.filter(r => !r.ecart && r.role === 'commun' && r.m < 0 && r.date.slice(0, 4) === String(y) && (/FONCI/i.test(r.label) || (av && /DGFIP|FINANCES PUBLIQUES|DIRECTION GENERALE|IMPOT/i.test(r.label) && Math.abs(-r.m / 100 - av.total) <= 2)));
+    const L = X.B.rows.filter(r => !r.ecart && r.role === 'commun' && r.m < 0 && r.date.slice(0, 4) === String(y) && (/FONCI/i.test(r.label) || (av && /DGFIP|FINANCES PUBLIQUES|DIRECTION GENERALE|IMPOT/i.test(r.label) && Math.abs(-r.m / 100 - av.total) <= 2)));
+    // 2.7.0 : paiement (perso compris) rattaché à l'échéance « taxe foncière » de l'année
+    const P = g.KladPonctuelles && g.KladPonctuelles.liste(X.B.S).length ? g.KladPonctuelles : null;
+    const plus = P ? P.lignesPayees(X.B, 'fonciere', y).filter(r => L.indexOf(r) < 0) : [];
+    return plus.length ? L.concat(plus).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0) : L;
   }
   const tfPart = (X, v) => { const pg = +(tfDe(X).pg || 0); return { g: v * pg / 100, s: v * (100 - pg) / 100 }; };
   function tfProchaine(X) {
@@ -308,7 +312,9 @@
       add('warn', 'Taxe foncière : déclaration H2 à confirmer', 'La déclaration d\'achèvement (H2) doit être déposée dans les 90 jours après la livraison du ' + dfr(TF.ach) + '. Vérifiez sur impots.gouv › Biens immobiliers que le logement apparaît avec l\'exonération de construction neuve, puis indiquez « confirmée » dans la taxe foncière. Sans elle : environ ' + fmt(gain) + ' de plus sur ' + (ay + 1) + ' et ' + (ay + 2) + '.');
     }
     const N = tfProchaine(X);
-    if (N) {
+    // 2.7.0 : une échéance enregistrée pour cette année remplace l'alerte (pas de répétition)
+    const suivie = N && g.KladPonctuelles && g.KladPonctuelles.liste(X.B.S).some(e => e.type === 'fonciere' && +e.an === N.y);
+    if (N && !suivie) {
       const p = tfPart(X, N.total), d = Math.round((Date.parse(tfEch(N.y)) - Date.parse(X.auj)) / 864e5);
       add(d <= 45 ? 'warn' : 'info', 'Taxe foncière ' + N.y + ' : ' + (N.kind === 'avis' ? '' : 'environ ') + fmt(N.total) + ' le ' + dfr(tfEch(N.y)), 'Payée en une fois depuis le compte commun' + (N.kind === 'avis' ? ' (montant de l\'avis)' : ' (estimation' + (N.exo ? ', exonération de ' + Math.round(N.exo * 100) + ' % de la base' : '') + ')') + '. ' + X.noms.g + ' verse ' + fmt(p.g) + ' et ' + X.noms.s + ' ' + fmt(p.s) + ' sur le commun avant l\'échéance.');
     }
